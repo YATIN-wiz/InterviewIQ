@@ -1,0 +1,26 @@
+Senior Backend Engineer - Payments Platform
+Company: Northwind Payments | Location: Bengaluru (hybrid) | Experience: 4-7 years
+
+About the role
+Northwind Payments builds settlement and reconciliation infrastructure for mid-market merchants in India. You will own services that move money records safely at scale, working closely with product, risk and compliance.
+
+What you will do
+- Design and operate Python services that process high-volume payment events with strong idempotency guarantees.
+- Own PostgreSQL schemas and query performance for ledger and settlement data.
+- Build and maintain event-driven pipelines using Kafka, with careful handling of retries, dead letters and exactly-once semantics.
+- Improve observability: tracing, structured logging, SLOs and actionable alerts.
+- Mentor two junior engineers and review designs for correctness and operability.
+- Partner with compliance to implement audit trails and data-retention requirements.
+
+Requirements
+- 4+ years of professional backend experience, with at least 2 in Python.
+- Deep working knowledge of PostgreSQL including indexing, transactions and isolation levels.
+- Production experience with Kafka or a comparable event streaming platform.
+- Strong grasp of distributed systems fundamentals: idempotency, at-least-once delivery, backpressure and failure recovery.
+- Experience deploying and debugging services on Kubernetes.
+- Clear written communication and the ability to explain trade-offs to non-engineers.
+
+Nice to have
+- Experience with financial ledgers, double-entry accounting or reconciliation systems.
+- Familiarity with Terraform and infrastructure-as-code.
+- Prior on-call ownership of a tier-1 service.
