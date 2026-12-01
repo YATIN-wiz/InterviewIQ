@@ -99,6 +99,13 @@ export async function callJson<T>(opts: AiCallOptions): Promise<T> {
 type ChatBody = Parameters<typeof invokeLLM>[0];
 
 async function chat(body: ChatBody): Promise<string> {
+  // Self-hosted/local runs have no platform key: go straight to the
+  // configured OpenAI-compatible endpoint.
+  if (!process.env.MANUS_API_KEY) {
+    const direct = await fallbackChat(body);
+    if (direct == null) throw new Error("No LLM provider is configured. Set MANUS_API_KEY or OPENAI_API_BASE/OPENAI_API_KEY.");
+    return direct;
+  }
   try {
     return readContent(await invokeLLM(body));
   } catch (error) {

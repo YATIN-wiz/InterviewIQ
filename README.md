@@ -49,14 +49,67 @@ There is deliberately no single opaque "employability score". Each dimension is 
 - Audio is processed for transcription and not retained by default; consent is recorded per policy version.
 - Candidates can revoke source access and delete their profile, resumes, sources, transcripts, evaluations and reports.
 
-## Development
+## Run it locally
+
+**Requirements:** Node.js 20+, pnpm 10 (`corepack enable`), Docker (or any MySQL 8 / MySQL-compatible server), and an
+OpenAI-compatible LLM key.
 
 ```bash
-pnpm install
-pnpm dev          # development server on PORT (default 3000)
-pnpm check        # TypeScript
-pnpm db:migrate   # apply committed migrations
-pnpm tsx scripts/smoke.ts   # end-to-end engine test against fixtures
+# 1. Clone and install
+git clone https://github.com/YATIN-wiz/InterviewIQ.git
+cd InterviewIQ
+corepack enable && pnpm install
+
+# 2. Start MySQL (matches the default DATABASE_URL in .env.example)
+docker compose -f docker-compose.dev.yml up -d
+
+# 3. Configure
+cp .env.example .env
+#   MANUS_JWT_SECRET=$(openssl rand -hex 32)
+#   OPENAI_API_KEY=...            (any OpenAI-compatible provider)
+#   AI_FALLBACK_MODEL=...         (a model id on that provider that emits JSON)
+
+# 4. Create the schema (17 tables, committed migrations)
+pnpm db:migrate
+
+# 5. Run
+pnpm dev            # http://localhost:3000
+
+# 6. Sign in locally — once, in the same browser
+open http://localhost:3000/api/dev/login
+```
+
+**About sign-in.** The hosted product uses Manus OAuth. For local runs, `DEV_AUTH=1` enables
+`/api/dev/login`, which issues a session for a single local user. The route is only registered when
+`NODE_ENV !== "production"`, `DEV_AUTH=1` and a signing secret is present, so it cannot be enabled in a
+deployment. `/api/dev/logout` clears the session.
+
+**About the model.** The interviewer is provider-independent. With `MANUS_API_KEY` set it uses the platform
+route; without it, requests go straight to `OPENAI_API_BASE`. If the primary route reports an exhausted quota
+or hard rate limit, the same request is retried on the OpenAI-compatible endpoint with the same JSON schema.
+
+**About voice.** Use Chrome, Edge or Safari and open the app on `localhost` or HTTPS — microphone access is
+blocked on plain-HTTP origins. Speech-to-text uses the platform speech route, so on a machine without platform
+credentials use the **Type instead** toggle in the interview room: it is the same session, same orchestrator and
+same evaluation.
+
+### Try the product in two minutes
+
+1. **Profile** — name, headline, a few skills.
+2. **Resumes** — upload a PDF or DOCX; review the extracted facts and confirm them (the planner only uses confirmed facts).
+3. **Jobs** — paste a job description; check the competencies and their evidence status.
+4. **New interview** — pick resume, role, duration and emphasis, then **Begin interview** and speak.
+5. **Report** — dimension ratings, evidence-linked findings, per-answer rubric and delivery metrics.
+6. **History** — compare two sessions on the same role.
+
+### Other commands
+
+```bash
+pnpm check                  # TypeScript, no emit
+pnpm build                  # client bundle + server bundle
+pnpm start                  # run the production build (NODE_ENV=production)
+pnpm db:push                # generate + apply migrations after editing drizzle/schema.ts
+npx tsx scripts/smoke.ts    # end-to-end engine test (needs a working LLM key)
 ```
 
 Fixtures live in `scripts/fixtures/` (a generated sample resume PDF and a senior backend job description).
