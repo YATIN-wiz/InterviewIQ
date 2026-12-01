@@ -336,6 +336,8 @@ export type DimensionResult = {
   rating: number | null;
   rationale: string;
   evidenceQuote: string | null;
+  /** "answer" = per-answer rubric (doc 04 §11.1); "interview" = report dimension estimate. */
+  scope?: "answer" | "interview";
 };
 
 /** Final evidence-backed report. */

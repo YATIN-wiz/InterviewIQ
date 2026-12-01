@@ -147,17 +147,35 @@ async function main() {
   if (session.status !== "completed") {
     log("ending early");
     await endInterview(sessionId, user.id);
-  } else {
-    await generateReport(sessionId, user.id);
   }
-  const report = await q.getReport(sessionId);
+  // Report generation runs after the final turn returns, so poll like the UI does.
+  let report = await q.getReport(sessionId);
+  const deadline = Date.now() + 180_000;
+  while (Date.now() < deadline && report?.status !== "complete") {
+    if (report?.status === "failed") {
+      log("report failed, retrying", report.generationError);
+      await generateReport(sessionId, user.id);
+    }
+    await new Promise(resolve => setTimeout(resolve, 3000));
+    report = await q.getReport(sessionId);
+  }
   log("report", {
     status: report?.status,
+    version: report?.evaluatorVersion,
     dimensions: report?.dimensionScores?.map(d => `${d.key}=${d.rating ?? "n/a"}`),
     findings: report?.findings?.length,
     summary: report?.overallSummary?.slice(0, 300),
     delivery: report?.deliveryMetrics,
   });
+  if (report?.status !== "complete") throw new Error("Report did not complete in time.");
+  const evaluations = await q.getEvaluations(sessionId);
+  const answerRubricKeys = new Set(
+    evaluations.flatMap(e => (e.dimensionResults ?? []).filter(r => r.scope === "answer").map(r => r.key))
+  );
+  const actionTypes = new Set(evaluations.map(e => e.nextActionType).filter(Boolean));
+  log("answer rubric keys", [...answerRubricKeys]);
+  log("next actions used", [...actionTypes]);
+  if (answerRubricKeys.size < 3) throw new Error("Answer-level rubric was not recorded per turn.");
 
   const factsCount = await db.select().from(candidateFacts).where(eq(candidateFacts.candidateId, profile.id));
   log("cleanup", { facts: factsCount.length });

@@ -19,6 +19,7 @@ import {
   generateReport,
   prepareInterview,
   requestClarification,
+  setInterviewPaused,
   startInterview,
   submitAnswer,
 } from "./services/interview";
@@ -795,6 +796,16 @@ export const appRouter = router({
         }
       }),
 
+    setPaused: protectedProcedure
+      .input(z.object({ sessionId: z.string().uuid(), paused: z.boolean() }))
+      .mutation(async ({ ctx, input }) => {
+        try {
+          return await setInterviewPaused(input.sessionId, ctx.user.id, input.paused);
+        } catch (error) {
+          internal(error);
+        }
+      }),
+
     end: protectedProcedure
       .input(z.object({ sessionId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
@@ -809,12 +820,13 @@ export const appRouter = router({
     retryReport: protectedProcedure
       .input(z.object({ sessionId: z.string().uuid() }))
       .mutation(async ({ ctx, input }) => {
-        try {
-          await generateReport(input.sessionId, ctx.user.id);
-          return { ok: true } as const;
-        } catch (error) {
-          internal(error);
-        }
+        const session = await q.getSessionForUser(input.sessionId, ctx.user.id);
+        if (!session) bad("Interview not found.");
+        // Regeneration can take a while; the report screen polls its status.
+        void generateReport(input.sessionId, ctx.user.id).catch(error => {
+          console.error("[report] regeneration failed", error);
+        });
+        return { ok: true } as const;
       }),
 
     abandon: protectedProcedure
