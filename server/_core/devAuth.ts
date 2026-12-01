@@ -2,7 +2,7 @@ import { COOKIE_NAME, ONE_YEAR_MS } from "@shared/const";
 import type { Express } from "express";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
-import { sdk } from "./sdk";
+import { DEV_APP_ID, sdk } from "./sdk";
 
 /**
  * Local development sign-in.
@@ -31,7 +31,7 @@ export function registerDevAuthRoutes(app: Express) {
       loginMethod: "dev",
       lastSignedIn: new Date(),
     });
-    const token = await sdk.createSessionToken(openId, { name, expiresInMs: ONE_YEAR_MS });
+    const token = await sdk.signSession({ openId, appId: DEV_APP_ID, name }, { expiresInMs: ONE_YEAR_MS });
     // Plain http://localhost is a secure context, but Safari still rejects
     // Secure cookies there, so the local session cookie is relaxed.
     const cookieOptions = { ...getSessionCookieOptions(req), secure: false, sameSite: "lax" as const };

@@ -2,6 +2,9 @@ import { AXIOS_TIMEOUT_MS, COOKIE_NAME, ONE_YEAR_MS, decodeOAuthState } from "@s
 import { ForbiddenError } from "@shared/_core/errors";
 import axios, { type AxiosInstance } from "axios";
 import { parse as parseCookieHeader } from "cookie";
+
+/** appId carried by local development tokens (see devAuth.ts). */
+export const DEV_APP_ID = "local-dev";
 import type { Request } from "express";
 import { SignJWT, jwtVerify } from "jose";
 import type { User } from "../../drizzle/schema";
@@ -213,11 +216,10 @@ class SDKServer {
       });
       const { openId, appId, name } = payload as Record<string, unknown>;
 
-      if (
-        !isNonEmptyString(openId) ||
-        (!isNonEmptyString(appId) || appId !== ENV.appId) ||
-        typeof name !== "string"
-      ) {
+      // Without a configured project id (local development) only the explicit
+      // local token is accepted; with one, the appId must match exactly.
+      const appIdValid = isNonEmptyString(appId) && (ENV.appId ? appId === ENV.appId : appId === DEV_APP_ID);
+      if (!isNonEmptyString(openId) || !appIdValid || typeof name !== "string") {
         console.warn("[Auth] Session payload missing required fields");
         return null;
       }
