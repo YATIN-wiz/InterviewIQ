@@ -696,20 +696,34 @@ export const appRouter = router({
           modelVersion: "gpt-5.5",
         });
 
-        try {
-          await prepareInterview(id, ctx.user.id);
-        } catch (error) {
-          internal(error);
-        }
-        const session = await q.getSessionForUser(id, ctx.user.id);
-        return { sessionId: id, status: session?.status ?? "ready" };
+        // Build the blueprint in the background so the request returns at once;
+        // prepareInterview records any failure on the session itself.
+        void prepareInterview(id, ctx.user.id).catch(() => undefined);
+        return { sessionId: id, status: "preparing" as const };
+      }),
+
+    retryPrepare: protectedProcedure
+      .input(z.object({ sessionId: z.string().uuid() }))
+      .mutation(async ({ ctx, input }) => {
+        const session = await q.getSessionForUser(input.sessionId, ctx.user.id);
+        if (!session) bad("Interview not found.");
+        if (session.status !== "failed") bad("Only a failed preparation can be retried.");
+        void prepareInterview(session.id, ctx.user.id).catch(() => undefined);
+        return { status: "preparing" as const };
       }),
 
     get: protectedProcedure
       .input(z.object({ sessionId: z.string().uuid() }))
       .query(async ({ ctx, input }) => {
-        const session = await q.getSessionForUser(input.sessionId, ctx.user.id);
+        let session = await q.getSessionForUser(input.sessionId, ctx.user.id);
         if (!session) bad("Interview not found.");
+        if (session.status === "preparing" && Date.now() - new Date(session.updatedAt).getTime() > 3 * 60 * 1000) {
+          await q.updateSession(session.id, {
+            status: "failed",
+            preparationError: "Preparation took too long and was stopped. Retry to rebuild the blueprint.",
+          });
+          session = (await q.getSessionForUser(input.sessionId, ctx.user.id))!;
+        }
         const [job, blueprint, turns] = await Promise.all([
           q.getJobForUser(session.jobProfileId, ctx.user.id),
           q.getBlueprint(session.id),

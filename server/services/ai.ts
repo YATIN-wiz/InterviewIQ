@@ -17,6 +17,8 @@ export type AiCallOptions = {
   schema: Record<string, unknown>;
   maxTokens?: number;
   temperature?: number;
+  /** Lower reasoning effort keeps live-interview turns responsive. */
+  reasoning?: { effort: "minimal" | "low" | "medium" | "high" };
 };
 
 function stripFences(raw: string): string {
@@ -63,6 +65,7 @@ export async function callJson<T>(opts: AiCallOptions): Promise<T> {
     model,
     messages,
     maxTokens: opts.maxTokens ?? 4000,
+    ...(opts.reasoning ? { reasoning: opts.reasoning } : {}),
     responseFormat: {
       type: "json_schema",
       json_schema: { name: opts.schemaName, strict: true, schema: opts.schema },
@@ -79,6 +82,7 @@ export async function callJson<T>(opts: AiCallOptions): Promise<T> {
     model,
     messages,
     maxTokens: opts.maxTokens ?? 4000,
+    ...(opts.reasoning ? { reasoning: opts.reasoning } : {}),
   });
   const retryText = readContent(retry);
   const parsed = retryText.trim() ? tryParse<T>(retryText) : null;
