@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill, formatDate } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,10 +53,15 @@ export default function ResumeDetail() {
     onError: e => toast.error(e.message),
   });
   const retry = trpc.resumes.retryExtraction.useMutation({
-    onSuccess: () => {
+    onSuccess: result => {
       refresh();
-      toast.message("Queued for re-extraction", { description: "Re-upload the file if it does not resolve." });
+      if (result.status === "succeeded") {
+        toast.success("Resume facts extracted");
+      } else {
+        toast.error(result.error ?? "Extraction failed again.");
+      }
     },
+    onError: e => toast.error(e.message),
   });
 
   const [editing, setEditing] = useState<string | null>(null);
@@ -101,13 +106,13 @@ export default function ResumeDetail() {
         actions={
           <>
             <Link href="/resumes">
-              <Button variant="ghost" size="sm" className="font-mono text-[10px] uppercase tracking-[0.1em]">
+              <Button variant="ghost" size="sm" className="rounded-full text-xs">
                 All resumes
               </Button>
             </Link>
             <Button
               size="sm"
-              className="font-mono text-[10px] uppercase tracking-[0.1em]"
+              className="rounded-full text-xs"
               disabled={pending === 0 || confirmAll.isPending}
               onClick={() => confirmAll.mutate({ resumeId })}
             >
@@ -126,19 +131,19 @@ export default function ResumeDetail() {
         ].map(([k, v]) => (
           <div key={k} className="panel px-4 py-3">
             <div className="label-mono">{k}</div>
-            <div className="code mt-1 text-lg text-white">{v}</div>
+            <div className="code mt-1 text-lg font-bold text-white">{v}</div>
           </div>
         ))}
       </div>
 
       {resume.extractionStatus === "failed" && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-md border border-[color:var(--danger)]/30 bg-[color:var(--danger)]/[0.06] p-4">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-400/35 bg-rose-500/12 p-4">
           <div>
-            <div className="text-[13px] text-white">Extraction failed</div>
-            <p className="mt-1 text-[12px] text-[color:var(--danger)]">{resume.extractionError}</p>
+            <div className="text-sm font-semibold text-white">Extraction failed</div>
+            <p className="mt-1 text-xs text-rose-300">{resume.extractionError}</p>
           </div>
-          <Button variant="secondary" size="sm" className="gap-1.5" onClick={() => retry.mutate({ resumeId })}>
-            <RotateCw className="h-3 w-3" /> Retry
+          <Button variant="secondary" size="sm" className="gap-1.5" disabled={retry.isPending} onClick={() => retry.mutate({ resumeId })}>
+            <RotateCw className={`h-3 w-3 ${retry.isPending ? "animate-spin" : ""}`} /> {retry.isPending ? "Retrying…" : "Retry"}
           </Button>
         </div>
       )}
@@ -153,10 +158,10 @@ export default function ResumeDetail() {
           {grouped.map(([type, items]) => (
             <section key={type}>
               <div className="mb-2 flex items-center gap-2">
-                <SectionLabel>{type}</SectionLabel>
-                <span className="code text-[10px] text-white/30">{items!.length}</span>
+                <SectionLabel className="capitalize">{type}</SectionLabel>
+                <span className="code text-xs text-zinc-500">{items!.length}</span>
               </div>
-              <div className="panel divide-y divide-white/[0.05]">
+              <div className="panel divide-y divide-white/[0.06]">
                 {items!.map(fact => {
                   const isEditing = editing === fact.id;
                   const isUsed = fact.reviewStatus === "confirmed" || fact.reviewStatus === "corrected";
@@ -212,20 +217,20 @@ export default function ResumeDetail() {
                         <div className="flex flex-wrap items-start gap-3">
                           <div className="min-w-0 flex-1">
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-[13.5px] text-white">{fact.subject}</span>
+                              <span className="text-sm font-semibold text-white">{fact.subject}</span>
                               <StatusPill status={fact.reviewStatus} />
                               {fact.sourceType === "manual" && (
-                                <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted-foreground">manual</span>
+                                <span className="rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[10.5px] font-medium text-zinc-400">manual</span>
                               )}
                               {fact.confidence && (
-                                <span className="code text-[10px] text-white/30">
+                                <span className="code text-[11px] text-zinc-500">
                                   confidence {(Number(fact.confidence) * 100).toFixed(0)}%
                                 </span>
                               )}
                             </div>
-                            <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{fact.factText}</p>
+                            <p className="mt-1 text-xs leading-relaxed text-zinc-300">{fact.factText}</p>
                             {fact.sourceLocator?.excerpt && (
-                              <p className="mt-1.5 border-l border-white/10 pl-2 font-mono text-[10.5px] leading-relaxed text-white/35">
+                              <p className="mt-1.5 border-l-2 border-[#ff5a1f]/35 pl-2.5 text-[11.5px] leading-relaxed text-zinc-400">
                                 “{fact.sourceLocator.excerpt}”
                                 {fact.sourceLocator.section ? ` — ${fact.sourceLocator.section}` : ""}
                                 {fact.sourceLocator.page ? `, p.${fact.sourceLocator.page}` : ""}
@@ -237,7 +242,7 @@ export default function ResumeDetail() {
                               <Button
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 px-2 text-[11px] text-[color:var(--ok)] hover:bg-[color:var(--ok)]/10"
+                                className="h-7 px-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-50"
                                 onClick={() => updateFact.mutate({ factId: fact.id, reviewStatus: "confirmed" })}
                               >
                                 <Check className="mr-1 h-3 w-3" /> Confirm
@@ -246,7 +251,7 @@ export default function ResumeDetail() {
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7 text-muted-foreground hover:text-white"
+                              className="h-7 w-7 text-zinc-500 hover:text-white"
                               onClick={() => {
                                 setEditing(fact.id);
                                 setDraft({

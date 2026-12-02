@@ -155,13 +155,57 @@ function extractMessageText(content: ChatBody["messages"][number]["content"]): s
   return content.type === "text" ? content.text : "";
 }
 
+function formatGeminiError(status: number, rawDetail: string): string {
+  let detail = rawDetail.trim();
+  if (detail.startsWith("{")) {
+    try {
+      const parsed = JSON.parse(detail) as { error?: { message?: string; status?: string } };
+      if (parsed.error?.message) {
+        detail = parsed.error.status ? `${parsed.error.status}: ${parsed.error.message}` : parsed.error.message;
+      }
+    } catch {
+      // keep raw detail
+    }
+  }
+  return `Gemini API request failed (${status})${detail ? `: ${detail.slice(0, 300)}` : ""}`;
+}
+
+const MODEL_COOLDOWN_MS = 60_000;
+const degradedModels = new Map<string, number>();
+
+export function clearGeminiCooldowns() {
+  degradedModels.clear();
+}
+
+function isModelOnCooldown(model: string): boolean {
+  const until = degradedModels.get(model);
+  if (!until) return false;
+  if (Date.now() > until) {
+    degradedModels.delete(model);
+    return false;
+  }
+  return true;
+}
+
 async function geminiChat(body: ChatBody): Promise<string | null> {
   const key = ENV.geminiApiKey;
   if (!key) return null;
 
   const base = ENV.geminiApiBase.replace(/\/+$/, "");
-  const model = body.model || ENV.geminiModel;
-  const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
+  const primaryModel = body.model || ENV.geminiModel;
+  const allCandidates = Array.from(
+    new Set(
+      [
+        primaryModel,
+        ENV.geminiFastModel,
+        "gemini-3.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+      ].filter(Boolean)
+    )
+  );
+  const activeCandidates = allCandidates.filter(m => !isModelOnCooldown(m));
+  const candidateModels = activeCandidates.length > 0 ? activeCandidates : allCandidates;
 
   const systemParts = body.messages
     .filter(m => m.role === "system")
@@ -178,7 +222,8 @@ async function geminiChat(body: ChatBody): Promise<string | null> {
       parts: [{ text: extractMessageText(m.content) }],
     }));
 
-  const runRequest = async (includeThinking: boolean): Promise<Response> => {
+  const runRequest = async (model: string, includeThinking: boolean): Promise<Response> => {
+    const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
     const generationConfig: Record<string, unknown> = {
       maxOutputTokens: body.maxTokens ?? 4000,
     };
@@ -217,37 +262,73 @@ async function geminiChat(body: ChatBody): Promise<string | null> {
     });
   };
 
-  let response: Response | null = null;
-  let includeThinking = Boolean(body.reasoning);
-  for (let attempt = 0; attempt < 3; attempt++) {
-    response = await runRequest(includeThinking);
-    if (response.ok) break;
-    if (response.status === 400 && includeThinking) {
-      // Some custom or older Gemini models reject thinkingConfig; retry without it.
-      await response.body?.cancel().catch(() => undefined);
-      includeThinking = false;
-      continue;
+  let lastResponse: Response | null = null;
+  let lastErrorText = "";
+
+  for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+    const model = candidateModels[mIdx];
+    const hasNextModel = mIdx < candidateModels.length - 1;
+    let includeThinking = Boolean(body.reasoning);
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await runRequest(model, includeThinking);
+      if (response.ok) {
+        lastResponse = response;
+        break;
+      }
+
+      if (response.status === 400 && includeThinking) {
+        // Some custom or older Gemini models reject thinkingConfig; retry without it.
+        await response.body?.cancel().catch(() => undefined);
+        includeThinking = false;
+        continue;
+      }
+
+      const retryable = response.status === 429 || response.status >= 500 || response.status === 404;
+      if (retryable) {
+        if (attempt === 0 && response.status !== 404) {
+          await response.body?.cancel().catch(() => undefined);
+          await new Promise(resolve => setTimeout(resolve, 700));
+          continue;
+        }
+        if (hasNextModel) {
+          await response.body?.cancel().catch(() => undefined);
+          degradedModels.set(model, Date.now() + MODEL_COOLDOWN_MS);
+          console.warn(`[ai] Gemini model "${model}" returned ${response.status}; failing over to "${candidateModels[mIdx + 1]}"`);
+          lastResponse = response;
+          break;
+        }
+      }
+
+      lastErrorText = await response.text().catch(() => "");
+      lastResponse = response;
+      break;
     }
-    if (response.status === 429 || response.status >= 500) {
-      await response.body?.cancel().catch(() => undefined);
-      await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
-      continue;
+
+    if (lastResponse?.ok) break;
+    // Non-retryable error (e.g. 401/403, or 400 after thinking fallback): stop trying more models.
+    if (
+      lastResponse &&
+      lastResponse.status !== 429 &&
+      lastResponse.status < 500 &&
+      lastResponse.status !== 404
+    ) {
+      break;
     }
-    break;
   }
 
-  if (!response) return null;
+  if (!lastResponse) return null;
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    if (response.status === 400 && body.responseFormat?.type === "json_schema") {
+  if (!lastResponse.ok) {
+    const detail = lastErrorText || (await lastResponse.text().catch(() => ""));
+    if (lastResponse.status === 400 && body.responseFormat?.type === "json_schema") {
       console.warn(`[ai] Gemini rejected json_schema (${detail.slice(0, 200)}); falling back to relaxed format`);
       return "";
     }
-    throw new Error(`Gemini API request failed (${response.status}): ${detail.slice(0, 300)}`);
+    throw new Error(formatGeminiError(lastResponse.status, detail));
   }
 
-  const json = (await response.json()) as {
+  const json = (await lastResponse.json()) as {
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     }>;

@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -83,7 +83,7 @@ export default function Projects() {
         title="Projects & sources"
         description="Describe what you built and what you personally owned. Repository analysis adds cited technical evidence; it never claims authorship for you."
         actions={
-          <Button className="font-mono text-[11px] uppercase tracking-[0.12em]" onClick={() => setEditing({ draft: emptyDraft })}>
+          <Button className="rounded-full px-4" onClick={() => setEditing({ draft: emptyDraft })}>
             Add project
           </Button>
         }
@@ -94,7 +94,7 @@ export default function Projects() {
           <div className="flex items-start gap-3">
             <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--amber)]" />
             <div>
-              <div className="text-[13px] text-white">Source-access consent required</div>
+              <div className="text-sm font-semibold text-white">Source-access consent required</div>
               <p className="mt-1 max-w-2xl text-[12px] leading-relaxed text-muted-foreground">
                 Analyzing an external repository or page means sending that content to the interview model. You choose which
                 sources to attach, and you can revoke access at any time.
@@ -124,20 +124,20 @@ export default function Projects() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="text-[15px] text-white">{project.name}</h3>
+                    <h3 className="text-[15px] font-bold text-white">{project.name}</h3>
                     <StatusPill status={project.status} />
                   </div>
                   <p className="mt-1.5 max-w-3xl text-[12.5px] leading-relaxed text-muted-foreground">{project.summary}</p>
                   {project.candidateContribution && (
-                    <p className="mt-2 max-w-3xl border-l-2 border-[color:var(--signal)]/30 pl-3 text-[12px] leading-relaxed text-white/70">
-                      <span className="label-mono mr-2 !text-[9px]">Your contribution</span>
+                    <p className="mt-2 max-w-3xl border-l-2 border-[#ff5a1f]/35 pl-3 text-xs leading-relaxed text-zinc-200">
+                      <span className="mr-2 font-semibold text-[#ff8a5c]">Your contribution:</span>
                       {project.candidateContribution}
                     </p>
                   )}
                   {project.technologies?.length ? (
                     <div className="mt-2.5 flex flex-wrap gap-1.5">
                       {project.technologies.map(tech => (
-                        <span key={tech} className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
+                        <span key={tech} className="rounded-md border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[11px] font-medium text-zinc-300">
                           {tech}
                         </span>
                       ))}
@@ -174,7 +174,7 @@ export default function Projects() {
                 </div>
               </div>
 
-              <div className="mt-4 border-t border-white/[0.06] pt-3">
+              <div className="mt-4 border-t border-white/[0.07] pt-3">
                 <div className="mb-2 flex items-center justify-between">
                   <SectionLabel>Sources</SectionLabel>
                   <div className="flex gap-1">
@@ -193,12 +193,12 @@ export default function Projects() {
                 ) : (
                   <div className="space-y-2">
                     {project.sources.map(source => (
-                      <div key={source.id} className="rounded-[4px] border border-white/[0.07] bg-white/[0.015] px-3 py-2.5">
+                      <div key={source.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2.5">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[color:var(--signal)]">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-[#ff7a45]">
                             {source.sourceType === "github_repo" ? "repo" : "page"}
                           </span>
-                          <a href={source.canonicalUrl} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-[12px] text-white hover:underline">
+                          <a href={source.canonicalUrl} target="_blank" rel="noreferrer" className="min-w-0 flex-1 truncate text-xs font-medium text-zinc-100 hover:text-[#ff7a45] hover:underline">
                             {source.canonicalUrl}
                           </a>
                           <StatusPill status={source.status === "revoked" ? "revoked" : source.analysisStatus} />
@@ -229,18 +229,18 @@ export default function Projects() {
                         {source.analysisSummary && (
                           <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
                             {source.analysisSummary.slice(0, 320)}
-                            {source.analyzedRevision && <span className="code ml-2 text-white/30">@{source.analyzedRevision.slice(0, 8)}</span>}
+                            {source.analyzedRevision && <span className="code ml-2 text-zinc-500">@{source.analyzedRevision.slice(0, 8)}</span>}
                           </p>
                         )}
                         {(source.analysisFacts?.length ?? 0) > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {source.analysisFacts!.slice(0, 6).map((fact, i) => (
-                              <span key={i} className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
+                              <span key={i} className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10.5px] font-medium text-zinc-300">
                                 {fact.subject}
                               </span>
                             ))}
                             {source.analysisFacts!.length > 6 && (
-                              <span className="font-mono text-[9.5px] text-white/30">+{source.analysisFacts!.length - 6}</span>
+                              <span className="text-[10.5px] text-zinc-500">+{source.analysisFacts!.length - 6}</span>
                             )}
                           </div>
                         )}

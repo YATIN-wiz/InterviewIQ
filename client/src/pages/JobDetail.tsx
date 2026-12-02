@@ -2,8 +2,9 @@ import { AppShell } from "@/components/AppShell";
 import { ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { CompanyLogo } from "@/pages/JobBoard";
 import { trpc } from "@/lib/trpc";
-import { Mic, RotateCw } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Dumbbell, Layers, Mic, RotateCw, ScanSearch, Sparkles } from "lucide-react";
 import { Link, useRoute } from "wouter";
 import { toast } from "sonner";
 
@@ -30,7 +31,7 @@ export default function JobDetail() {
   if (job.isLoading) {
     return (
       <AppShell>
-        <LoadingBlock label="Loading role" />
+        <LoadingBlock label="Loading saved role" />
       </AppShell>
     );
   }
@@ -43,98 +44,159 @@ export default function JobDetail() {
   }
 
   const data = job.data;
-  const parsed = data.parsedProfile as { roleSummary?: string; senioritySignal?: string; responsibilities?: string[]; interviewPriorities?: string[] } | null;
+  const parsed = data.parsedProfile as {
+    roleSummary?: string;
+    senioritySignal?: string;
+    responsibilities?: string[];
+    interviewPriorities?: string[];
+  } | null;
   const present = data.competencies.filter(c => c.evidenceStatus === "present").length;
   const partial = data.competencies.filter(c => c.evidenceStatus === "partial").length;
+  const coverage = data.competencies.length
+    ? Math.round(((present + partial * 0.5) / data.competencies.length) * 100)
+    : 0;
 
   return (
     <AppShell>
+      <div className="mb-3">
+        <Link href="/jobs" className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-400 transition-colors hover:text-white">
+          <ArrowLeft className="h-3.5 w-3.5" /> Back to saved roles
+        </Link>
+      </div>
+
       <PageHeader
-        eyebrow="Role intelligence"
-        title={`${data.jobTitle} · ${data.companyName}`}
-        description={parsed?.roleSummary || "Competencies extracted from the supplied job description."}
+        eyebrow={data.companyName}
+        title={data.jobTitle}
+        description={parsed?.roleSummary || "Key competencies extracted from the job description and matched against your experience."}
         actions={
           <>
-            <Button variant="ghost" size="sm" className="gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em]" onClick={() => reparse.mutate({ jobId })} disabled={reparse.isPending}>
-              <RotateCw className={`h-3 w-3 ${reparse.isPending ? "animate-spin" : ""}`} /> {reparse.isPending ? "Re-analyzing" : "Re-analyze"}
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5 rounded-full"
+              onClick={() => reparse.mutate({ jobId })}
+              disabled={reparse.isPending}
+            >
+              <RotateCw className={`h-3.5 w-3.5 ${reparse.isPending ? "animate-spin" : ""}`} />
+              {reparse.isPending ? "Refreshing…" : "Refresh"}
             </Button>
+            <Link href={`/readiness?job=${jobId}`}>
+              <Button variant="outline" size="sm" className="gap-1.5 rounded-full px-3.5">
+                <ScanSearch className="h-3.5 w-3.5 text-[#ff7a45]" /> Screen resume
+              </Button>
+            </Link>
             <Link href={`/interview/new?job=${jobId}`}>
-              <Button size="sm" className="gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em]">
-                <Mic className="h-3 w-3" /> Prepare interview
+              <Button size="sm" className="gap-1.5 rounded-full px-4">
+                <Mic className="h-3.5 w-3.5" /> Start mock interview
               </Button>
             </Link>
           </>
         }
       />
 
-      <div className="mb-6 grid gap-3 sm:grid-cols-4">
-        {[
-          ["Competencies", String(data.competencies.length)],
-          ["Evidence found", String(present)],
-          ["Partial evidence", String(partial)],
-          ["Seniority", data.seniority],
-        ].map(([k, v]) => (
-          <div key={k} className="panel px-4 py-3">
-            <div className="label-mono">{k}</div>
-            <div className="code mt-1 text-lg capitalize text-white">{v}</div>
+      {/* Clean overview summary */}
+      <div className="panel mb-6 grid grid-cols-2 divide-y divide-white/[0.07] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="flex items-center gap-3 px-5 py-4">
+          <CompanyLogo name={data.companyName} />
+          <div className="min-w-0">
+            <div className="text-xs text-zinc-400">Company</div>
+            <div className="truncate text-sm font-bold text-white">{data.companyName}</div>
+            <div className="text-[11px] capitalize text-zinc-400">{data.seniority} level</div>
           </div>
-        ))}
+        </div>
+        <div className="px-5 py-4">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+            <Layers className="h-3.5 w-3.5 text-[#ff7a45]" /> Competencies
+          </div>
+          <div className="code mt-1 text-2xl font-bold text-white">{data.competencies.length}</div>
+          <div className="text-[11px] text-zinc-500">Extracted requirements</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Matched
+          </div>
+          <div className="code mt-1 text-2xl font-bold text-white">
+            {present}
+            <span className="text-sm font-normal text-zinc-400"> + {partial} partial</span>
+          </div>
+          <div className="text-[11px] text-zinc-500">From your resume &amp; facts</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-400">
+            <Sparkles className="h-3.5 w-3.5 text-amber-400" /> Evidence coverage
+          </div>
+          <div className="code mt-1 text-2xl font-bold text-white">{coverage}%</div>
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#ff5a1f] to-emerald-400"
+              style={{ width: `${Math.max(4, coverage)}%` }}
+            />
+          </div>
+        </div>
       </div>
 
-      {data.parseStatus === "failed" && (
-        <div className="mb-5 rounded-md border border-[color:var(--danger)]/30 bg-[color:var(--danger)]/[0.06] p-3 text-[12px] text-[color:var(--danger)]">
-          {data.parseError ?? "Job analysis failed."}
-        </div>
-      )}
+      {data.parseStatus === "failed" && <ErrorNote>{data.parseError ?? "Job analysis failed."}</ErrorNote>}
 
       <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <div>
-          <div className="mb-2 flex items-center justify-between">
-            <SectionLabel>Competencies · priority 1 is most important</SectionLabel>
-            <span className="font-mono text-[10px] text-muted-foreground">parser {data.parserVersion ?? "—"}</span>
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <SectionLabel>Extracted competencies</SectionLabel>
+            <span className="text-xs text-zinc-400">Priority 1 carries highest interview weight</span>
           </div>
-          <div className="panel divide-y divide-white/[0.05]">
+
+          <div className="space-y-3">
             {data.competencies.map(competency => (
-              <div key={competency.id} className="px-4 py-3.5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
+              <div key={competency.id} className="panel p-4 transition-colors hover:border-white/20">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="flex h-5 w-5 items-center justify-center rounded-[3px] border border-white/10 bg-white/[0.03] font-mono text-[10px] text-white/70">
+                      <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#ff5a1f]/15 text-xs font-bold text-[#ff8a5c]">
                         {competency.priority}
                       </span>
-                      <span className="text-[13.5px] text-white">{competency.name}</span>
-                      <span className="font-mono text-[9.5px] uppercase tracking-[0.12em] text-muted-foreground">
+                      <span className="text-sm font-bold text-white">{competency.name}</span>
+                      <span className="rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-0.5 text-[11px] font-medium capitalize text-zinc-300">
                         {competency.category} · {competency.expectedDepth}
                       </span>
                     </div>
-                    {competency.evidenceExcerpt ? (
-                      <p className="mt-1.5 border-l border-white/10 pl-2 text-[11.5px] leading-relaxed text-white/45">
+
+                    {competency.evidenceExcerpt && (
+                      <p className="border-l-2 border-[#ff5a1f]/40 pl-3 text-xs leading-relaxed text-zinc-400">
                         “{competency.evidenceExcerpt}”
                       </p>
-                    ) : (
-                      <p className="mt-1.5 text-[11px] italic text-white/30">General role expectation — no JD excerpt.</p>
                     )}
+
                     {competency.evidenceSummary && (
-                      <p className="mt-1.5 text-[11.5px] leading-relaxed text-muted-foreground">
-                        <span className="label-mono mr-1.5 !text-[9px]">Your evidence</span>
+                      <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2 text-xs leading-relaxed text-zinc-300">
+                        <span className="font-semibold text-[#ff8a5c]">Your match: </span>
                         {competency.evidenceSummary}
-                      </p>
+                      </div>
                     )}
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+
+                  <div className="flex shrink-0 flex-col items-end gap-2">
                     <StatusPill status={competency.evidenceStatus} />
-                    <Select value={String(competency.priority)} onValueChange={value => setPriority.mutate({ competencyId: competency.id, priority: Number(value) })}>
-                      <SelectTrigger className="h-6 w-[92px] border-white/10 font-mono text-[10px]">
+                    <Select
+                      value={String(competency.priority)}
+                      onValueChange={value => setPriority.mutate({ competencyId: competency.id, priority: Number(value) })}
+                    >
+                      <SelectTrigger className="h-7 w-[106px] rounded-full border-white/12 bg-white/[0.04] text-[11px]">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {[1, 2, 3, 4, 5].map(p => (
                           <SelectItem key={p} value={String(p)}>
-                            priority {p}
+                            Priority {p}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
+                    {competency.evidenceStatus !== "present" && (
+                      <Link href={`/training?mode=gap_defense&topic=${encodeURIComponent(competency.name)}&job=${jobId}`}>
+                        <Button size="sm" variant="ghost" className="h-7 gap-1.5 rounded-full px-2.5 text-xs font-semibold text-[#ff7a45] hover:bg-[#ff5a1f]/12">
+                          <Dumbbell className="h-3 w-3" /> Practice gap
+                        </Button>
+                      </Link>
+                    )}
                   </div>
                 </div>
               </div>
@@ -142,28 +204,26 @@ export default function JobDetail() {
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           {parsed?.interviewPriorities?.length ? (
-            <div className="panel p-4">
-              <SectionLabel className="mb-2">Likely interview focus</SectionLabel>
-              <ul className="space-y-1.5">
+            <div className="panel p-5">
+              <SectionLabel className="mb-3">Likely interview focus</SectionLabel>
+              <ul className="space-y-2">
                 {parsed.interviewPriorities.map(item => (
-                  <li key={item} className="text-[12px] leading-relaxed text-muted-foreground">
-                    <span className="mr-2 text-[color:var(--signal)]">›</span>
-                    {item}
+                  <li key={item} className="flex items-start gap-2.5 text-xs leading-relaxed text-zinc-300">
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#ff5a1f]" />
+                    <span>{item}</span>
                   </li>
                 ))}
               </ul>
             </div>
           ) : null}
-          <div className="panel p-4">
-            <SectionLabel className="mb-2">Original job description</SectionLabel>
-            <pre className="max-h-[420px] overflow-auto whitespace-pre-wrap font-sans text-[11.5px] leading-relaxed text-muted-foreground scroll-thin">
+
+          <div className="panel p-5">
+            <SectionLabel className="mb-3">Full job description</SectionLabel>
+            <div className="max-h-[460px] overflow-y-auto whitespace-pre-wrap text-xs leading-relaxed text-zinc-300 scroll-thin">
               {data.jobDescription}
-            </pre>
-            <p className="mt-3 border-t border-white/[0.06] pt-2 font-mono text-[9.5px] uppercase tracking-[0.1em] text-white/30">
-              JD hash {data.descriptionHash.slice(0, 12)}…
-            </p>
+            </div>
           </div>
         </div>
       </div>

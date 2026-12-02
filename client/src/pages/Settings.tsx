@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { PageHeader, SectionLabel, StatusPill, formatDate } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/_core/hooks/useAuth";
@@ -104,14 +104,14 @@ export default function Settings() {
                 const isActive = active(consent.type);
                 const Icon = consent.icon;
                 return (
-                  <div key={consent.type} className="rounded-[5px] border border-white/[0.07] p-4">
+                  <div key={consent.type} className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div className="flex min-w-0 items-start gap-2.5">
-                        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-white/50" />
+                        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
                         <div className="min-w-0">
-                          <div className="text-[13.5px] text-white">{consent.title}</div>
-                          <div className="mt-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
-                            {record ? `policy ${record.policyVersion} · ${formatDate(record.grantedAt)}` : `default ${consent.defaultOn ? "on" : "off"}`}
+                          <div className="text-sm font-semibold text-white">{consent.title}</div>
+                          <div className="mt-1 text-xs text-zinc-400">
+                            {record ? `Policy ${record.policyVersion} · ${formatDate(record.grantedAt)}` : `Default ${consent.defaultOn ? "on" : "off"}`}
                           </div>
                         </div>
                       </div>
@@ -142,17 +142,17 @@ export default function Settings() {
 
           <section className="panel p-6">
             <div className="mb-3 flex items-center gap-2">
-              <FileText className="h-4 w-4 text-white/50" />
+              <FileText className="h-4 w-4 text-zinc-400" />
               <SectionLabel>What is retained</SectionLabel>
             </div>
-            <ul className="space-y-2 text-[12.5px] leading-relaxed text-muted-foreground">
-              <li>• <span className="text-white/80">Resumes</span> — the file, extracted text, page-level source locations and every extracted fact with its review status.</li>
-              <li>• <span className="text-white/80">Job descriptions</span> — the text plus competencies with the excerpt that justifies each one.</li>
-              <li>• <span className="text-white/80">Project sources</span> — commit SHA, analysed file paths and bounded excerpts, cached by revision.</li>
-              <li>• <span className="text-white/80">Interviews</span> — the frozen context snapshot, transcript, per-answer evaluations, next-action decisions and the report.</li>
-              <li>• <span className="text-white/80">Audio</span> — not retained by default; only transcripts and delivery metrics persist.</li>
+            <ul className="space-y-2 text-xs leading-relaxed text-zinc-300">
+              <li>• <span className="font-semibold text-white">Resumes</span> — the file, extracted text, page-level source locations and every extracted fact with its review status.</li>
+              <li>• <span className="font-semibold text-white">Job descriptions</span> — the text plus competencies with the excerpt that justifies each one.</li>
+              <li>• <span className="font-semibold text-white">Project sources</span> — commit SHA, analysed file paths and bounded excerpts, cached by revision.</li>
+              <li>• <span className="font-semibold text-white">Interviews</span> — the frozen context snapshot, transcript, per-answer evaluations, next-action decisions and the report.</li>
+              <li>• <span className="font-semibold text-white">Audio</span> — not retained by default; only transcripts and delivery metrics persist.</li>
             </ul>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-xs leading-relaxed text-zinc-400">
               Every session uses an immutable snapshot, so later edits never rewrite an old report.
             </p>
           </section>
@@ -161,38 +161,38 @@ export default function Settings() {
         <div className="space-y-4">
           <div className="panel p-5">
             <SectionLabel className="mb-3">Account</SectionLabel>
-            <dl className="space-y-2 text-[12.5px]">
-              <div className="flex justify-between gap-3 border-b border-white/[0.05] pb-2">
-                <dt className="text-muted-foreground">Name</dt>
-                <dd className="text-white">{user?.name ?? "Guest Candidate"}</dd>
+            <dl className="space-y-2 text-xs">
+              <div className="flex justify-between gap-3 border-b border-white/[0.07] pb-2">
+                <dt className="text-zinc-400">Name</dt>
+                <dd className="font-semibold text-white">{user?.name ?? "Guest Candidate"}</dd>
               </div>
-              <div className="flex justify-between gap-3 border-b border-white/[0.05] pb-2">
-                <dt className="text-muted-foreground">Email</dt>
-                <dd className="truncate text-white">{user?.email ?? "—"}</dd>
+              <div className="flex justify-between gap-3 border-b border-white/[0.07] pb-2">
+                <dt className="text-zinc-400">Email</dt>
+                <dd className="truncate font-medium text-white">{user?.email ?? "—"}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Access</dt>
-                <dd className="text-white">Guest session (no sign-in)</dd>
+                <dt className="text-zinc-400">Access</dt>
+                <dd className="font-medium text-white">Guest session (no sign-in)</dd>
               </div>
             </dl>
           </div>
 
-          <div className="panel border-[color:var(--danger)]/20 p-5">
+          <div className="panel border-rose-400/35 p-5">
             <div className="mb-2 flex items-center gap-2">
-              <Database className="h-4 w-4 text-[color:var(--danger)]" />
-              <SectionLabel className="!text-[color:var(--danger)]">Delete all data</SectionLabel>
+              <Database className="h-4 w-4 text-rose-300" />
+              <SectionLabel className="!text-rose-300">Delete all data</SectionLabel>
             </div>
-            <p className="text-[12px] leading-relaxed text-muted-foreground">
+            <p className="text-xs leading-relaxed text-zinc-300">
               Permanently removes your profile, resumes, facts, projects, sources, job profiles, interviews, transcripts, evaluations and
               reports. Consent records are revoked. This cannot be undone.
             </p>
             {!showDelete ? (
-              <Button variant="secondary" size="sm" className="mt-4 gap-1.5 text-[color:var(--danger)]" onClick={() => setShowDelete(true)}>
+              <Button variant="outline" size="sm" className="mt-4 gap-1.5 border-rose-400/35 text-rose-300 hover:bg-rose-500/15 hover:text-rose-300" onClick={() => setShowDelete(true)}>
                 <Trash2 className="h-3.5 w-3.5" /> Start deletion
               </Button>
             ) : (
               <div className="mt-4 space-y-2">
-                <div className="flex items-start gap-2 text-[11.5px] text-[color:var(--amber)]">
+                <div className="flex items-start gap-2 text-xs font-medium text-amber-300">
                   <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                   Type DELETE to confirm.
                 </div>
@@ -200,7 +200,7 @@ export default function Settings() {
                   value={confirmation}
                   onChange={event => setConfirmation(event.target.value)}
                   placeholder="DELETE"
-                  className="w-full rounded-[5px] border border-white/10 bg-black/30 px-3 py-2 font-mono text-[12px] text-white outline-none focus:border-[color:var(--danger)]/50"
+                  className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 font-mono text-xs text-white outline-none focus:border-red-500"
                 />
                 <div className="flex gap-2">
                   <Button

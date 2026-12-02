@@ -13,7 +13,11 @@ const Resumes = lazy(() => import("./pages/Resumes"));
 const ResumeDetail = lazy(() => import("./pages/ResumeDetail"));
 const Projects = lazy(() => import("./pages/Projects"));
 const Jobs = lazy(() => import("./pages/Jobs"));
+const JobBoard = lazy(() => import("./pages/JobBoard"));
 const JobDetail = lazy(() => import("./pages/JobDetail"));
+const AtsChecker = lazy(() => import("./pages/AtsChecker"));
+const Readiness = lazy(() => import("./pages/Readiness"));
+const Training = lazy(() => import("./pages/Training"));
 const NewInterview = lazy(() => import("./pages/NewInterview"));
 const LiveInterview = lazy(() => import("./pages/LiveInterview"));
 const Report = lazy(() => import("./pages/Report"));
@@ -24,8 +28,8 @@ function Router() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-          Loading console…
+        <div className="flex min-h-screen items-center justify-center text-sm font-medium text-slate-500">
+          Loading workspace…
         </div>
       }
     >
@@ -37,7 +41,11 @@ function Router() {
         <Route path="/resumes/:id" component={ResumeDetail} />
         <Route path="/projects" component={Projects} />
         <Route path="/jobs" component={Jobs} />
+        <Route path="/job-board" component={JobBoard} />
         <Route path="/jobs/:id" component={JobDetail} />
+        <Route path="/ats" component={AtsChecker} />
+        <Route path="/readiness" component={Readiness} />
+        <Route path="/training" component={Training} />
         <Route path="/interview/new" component={NewInterview} />
         <Route path="/interview/:id" component={LiveInterview} />
         <Route path="/report/:id" component={Report} />
@@ -53,7 +61,7 @@ function Router() {
 function App() {
   return (
     <ErrorBoundary>
-      <ThemeProvider defaultTheme="dark">
+      <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
           <Router />

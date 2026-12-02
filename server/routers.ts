@@ -10,9 +10,13 @@ import { storagePutPrivate } from "./storage";
 import * as q from "./queries";
 import { extractResumeFacts, extractResumeText, PARSER_VERSION } from "./services/resume";
 import { parseJobDescription, JD_PARSER_VERSION, matchCandidateEvidence } from "./services/job";
+import { searchLiveJobs } from "./services/jobSearch";
 import { analyzeGithubRepo, analyzePortfolioPage, ANALYZER_VERSION, assertSafeUrl, parseGithubUrl } from "./services/sources";
 import { MODELS } from "./services/ai";
+import { analyzeAtsDeterministic, checkAtsScore } from "./services/ats";
+import { screenResumeForRole } from "./services/readiness";
 import { transcribeAnswer } from "./services/speech";
+import { evaluateTrainingDrill, generateTrainingDrill } from "./services/training";
 import {
   DIMENSIONS,
   RUBRIC_VERSION,
@@ -42,6 +46,116 @@ function internal(error: unknown): never {
 
 async function candidateFor(userId: number, name: string | null): Promise<CandidateProfile> {
   return q.ensureProfile(userId, name);
+}
+
+async function loadCandidateQualificationsText(
+  userId: number,
+  resumeId?: string
+): Promise<{ text: string; label: string | null }> {
+  const profile = await q.getProfile(userId);
+  if (!profile) return { text: "", label: null };
+
+  const resumes = await q.listResumes(profile.id);
+  const targetResume =
+    (resumeId ? resumes.find(r => r.id === resumeId) : undefined) ??
+    resumes.find(r => r.isActive) ??
+    resumes[0];
+
+  const parts: string[] = [];
+  let label: string | null = null;
+
+  if (targetResume) {
+    label = targetResume.versionLabel;
+    const [fullResume, facts, projects] = await Promise.all([
+      q.getResumeForUser(targetResume.id, userId),
+      q.listFacts(profile.id, targetResume.id),
+      q.listProjects(profile.id),
+    ]);
+    if (fullResume?.extractedText?.trim()) {
+      parts.push(fullResume.extractedText.trim());
+    }
+    const approved = facts.filter(f => f.reviewStatus === "confirmed" || f.reviewStatus === "corrected");
+    const usableFacts = approved.length > 0 ? approved : facts;
+    if (usableFacts.length > 0) {
+      parts.push(usableFacts.map(f => `${f.subject}: ${f.factText}`).join("\n"));
+    }
+    if (projects.length > 0) {
+      parts.push(
+        projects
+          .map(p => `${p.name} (${(p.technologies ?? []).join(", ")}): ${p.summary}${p.candidateContribution ? ` — ${p.candidateContribution}` : ""}`)
+          .join("\n")
+      );
+    }
+  } else {
+    const [facts, projects] = await Promise.all([q.listFacts(profile.id), q.listProjects(profile.id)]);
+    if (facts.length > 0) parts.push(facts.map(f => `${f.subject}: ${f.factText}`).join("\n"));
+    if (projects.length > 0) parts.push(projects.map(p => `${p.name}: ${p.summary}`).join("\n"));
+  }
+
+  const profileBits = [
+    profile.headline,
+    profile.careerBackground,
+    profile.skills?.length ? `Skills: ${profile.skills.join(", ")}` : "",
+    profile.goals ? `Goals: ${profile.goals}` : "",
+  ].filter(Boolean);
+  if (profileBits.length > 0) {
+    parts.push(profileBits.join("\n"));
+    if (!label) label = `${profile.displayName}'s profile`;
+  }
+
+  return { text: parts.join("\n\n").trim(), label };
+}
+
+async function extractAndStoreFacts(resumeId: string, candidateId: string, text: string) {
+  const extraction = await extractResumeFacts(text);
+  await q.insertFacts(
+    extraction.facts.map(fact => ({
+      id: randomUUID(),
+      candidateId,
+      resumeId,
+      factType: fact.factType,
+      subject: fact.subject,
+      factText: fact.factText,
+      sourceType: "resume",
+      sourceLocator: {
+        page: fact.page ?? undefined,
+        section: fact.section,
+        excerpt: fact.excerpt,
+      },
+      confidence: String(fact.confidence.toFixed(3)),
+      reviewStatus: "unreviewed",
+      extractorVersion: PARSER_VERSION,
+    }))
+  );
+  for (const project of extraction.projects) {
+    const projectId = randomUUID();
+    await q.createProject({
+      id: projectId,
+      candidateId,
+      resumeId,
+      name: project.name,
+      summary: project.summary,
+      technologies: project.technologies,
+      candidateContribution: project.contribution || null,
+      status: "unreviewed",
+    });
+    await q.insertFacts([
+      {
+        id: randomUUID(),
+        candidateId,
+        resumeId,
+        projectId,
+        factType: "project",
+        subject: project.name,
+        factText: project.summary,
+        sourceType: "resume",
+        sourceLocator: { section: project.section },
+        confidence: "0.800",
+        reviewStatus: "unreviewed",
+        extractorVersion: PARSER_VERSION,
+      },
+    ]);
+  }
 }
 
 export const appRouter = router({
@@ -181,59 +295,14 @@ export const appRouter = router({
 
         try {
           const { text, pageCount } = await extractResumeText(buffer, input.mimeType, input.filename);
-          const extraction = await extractResumeFacts(text);
-          await q.insertFacts(
-            extraction.facts.map(fact => ({
-              id: randomUUID(),
-              candidateId: profile.id,
-              resumeId: id,
-              factType: fact.factType,
-              subject: fact.subject,
-              factText: fact.factText,
-              sourceType: "resume",
-              sourceLocator: {
-                page: fact.page ?? undefined,
-                section: fact.section,
-                excerpt: fact.excerpt,
-              },
-              confidence: String(fact.confidence.toFixed(3)),
-              reviewStatus: "unreviewed",
-              extractorVersion: PARSER_VERSION,
-            }))
-          );
-          for (const project of extraction.projects) {
-            const projectId = randomUUID();
-            await q.createProject({
-              id: projectId,
-              candidateId: profile.id,
-              resumeId: id,
-              name: project.name,
-              summary: project.summary,
-              technologies: project.technologies,
-              candidateContribution: project.contribution || null,
-              status: "unreviewed",
-            });
-            await q.insertFacts([
-              {
-                id: randomUUID(),
-                candidateId: profile.id,
-                resumeId: id,
-                projectId,
-                factType: "project",
-                subject: project.name,
-                factText: project.summary,
-                sourceType: "resume",
-                sourceLocator: { section: project.section },
-                confidence: "0.800",
-                reviewStatus: "unreviewed",
-                extractorVersion: PARSER_VERSION,
-              },
-            ]);
-          }
           await q.updateResume(id, {
-            extractionStatus: "succeeded",
             extractedText: text.slice(0, 120_000),
             pageCount,
+          });
+          await extractAndStoreFacts(id, profile.id, text);
+          await q.updateResume(id, {
+            extractionStatus: "succeeded",
+            extractionError: null,
           });
         } catch (error) {
           await q.updateResume(id, {
@@ -256,8 +325,19 @@ export const appRouter = router({
       .mutation(async ({ ctx, input }) => {
         const resume = await q.getResumeForUser(input.resumeId, ctx.user.id);
         if (!resume) bad("Resume not found.");
+        if (!resume.extractedText?.trim()) {
+          bad("Original resume text was not stored for this failed upload. Delete it and upload the file again.");
+        }
         await q.updateResume(resume.id, { extractionStatus: "processing", extractionError: null });
-        return { status: "processing" as const };
+        try {
+          await extractAndStoreFacts(resume.id, resume.candidateId, resume.extractedText);
+          await q.updateResume(resume.id, { extractionStatus: "succeeded", extractionError: null });
+          return { status: "succeeded" as const };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Extraction failed.";
+          await q.updateResume(resume.id, { extractionStatus: "failed", extractionError: message });
+          return { status: "failed" as const, error: message };
+        }
       }),
 
     setActive: protectedProcedure
@@ -512,6 +592,91 @@ export const appRouter = router({
   // -------------------------------------------------------------------------
   jobs: router({
     list: protectedProcedure.query(async ({ ctx }) => q.listJobs(ctx.user.id)),
+
+    searchExternal: protectedProcedure
+      .input(
+        z.object({
+          query: z.string().trim().max(100).optional(),
+          remoteOnly: z.boolean().optional(),
+          limit: z.number().int().min(10).max(60).optional(),
+          resumeId: z.string().uuid().optional(),
+        })
+      )
+      .query(async ({ ctx, input }) => {
+        try {
+          const board = await searchLiveJobs({
+            query: input.query,
+            remoteOnly: input.remoteOnly,
+            limit: input.limit,
+          });
+
+          const { text: candidateResumeText, label: activeResumeLabel } = await loadCandidateQualificationsText(
+            ctx.user.id,
+            input.resumeId
+          );
+
+          const hasCandidateText = candidateResumeText.trim().length >= 30;
+          const enriched = board.jobs.map(job => {
+            if (!hasCandidateText) return { ...job, fit: null };
+            const ats = analyzeAtsDeterministic({
+              resumeText: candidateResumeText,
+              jobDescription: `${job.title}\n${job.tags.join(", ")}\n${job.descriptionText}`,
+            });
+            const score = ats.overallScore;
+            const verdict =
+              score >= 75 ? ("strong" as const) : score >= 58 ? ("good" as const) : score >= 40 ? ("partial" as const) : ("low" as const);
+            return {
+              ...job,
+              fit: {
+                score,
+                keywordScore: ats.breakdown.keywordScore,
+                matchedKeywords: ats.matchedKeywords.slice(0, 8),
+                missingKeywords: ats.missingKeywords.slice(0, 8),
+                verdict,
+              },
+            };
+          });
+
+          return {
+            jobs: enriched,
+            sources: board.sources,
+            hasResumeContext: hasCandidateText,
+            activeResumeLabel,
+          };
+        } catch (error) {
+          internal(error);
+        }
+      }),
+
+    checkListingFit: protectedProcedure
+      .input(
+        z.object({
+          resumeId: z.string().uuid().optional(),
+          resumeText: z.string().trim().max(30_000).optional(),
+          jobTitle: z.string().trim().min(1).max(200),
+          companyName: z.string().trim().min(1).max(200),
+          jobDescription: z.string().trim().min(20).max(25_000),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const saved = await loadCandidateQualificationsText(ctx.user.id, input.resumeId);
+        const resumeText = input.resumeText?.trim() || saved.text;
+        if (resumeText.length < 30) {
+          bad("No saved resume or profile skills found. Upload a resume or paste your qualifications.");
+        }
+        try {
+          const analysis = await checkAtsScore({
+            resumeText,
+            jobDescription: `${input.jobTitle} at ${input.companyName}\n${input.jobDescription}`,
+          });
+          return {
+            ...analysis,
+            usedResumeLabel: input.resumeText?.trim() ? "Pasted resume" : (saved.label ?? "Your profile"),
+          };
+        } catch (error) {
+          internal(error);
+        }
+      }),
 
     get: protectedProcedure
       .input(z.object({ jobId: z.string().uuid() }))
@@ -965,6 +1130,220 @@ export const appRouter = router({
       const result = await q.deleteCandidateData(ctx.user.id);
       return { ok: true as const, ...result };
     }),
+  }),
+
+  // -------------------------------------------------------------------------
+  // resume screening & readiness check
+  // -------------------------------------------------------------------------
+  readiness: router({
+    screen: protectedProcedure
+      .input(
+        z.object({
+          resumeId: z.string().uuid(),
+          jobProfileId: z.string().uuid(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const resume = await q.getResumeForUser(input.resumeId, ctx.user.id);
+        if (!resume) bad("Resume not found.");
+        if (resume.extractionStatus !== "succeeded") bad("Wait for this resume to finish extracting.");
+        const job = await q.getJobForUser(input.jobProfileId, ctx.user.id);
+        if (!job) bad("Job profile not found.");
+        if (job.parseStatus !== "succeeded") bad("Analyze the job description first.");
+
+        const [facts, projects] = await Promise.all([
+          q.listFacts(resume.candidateId, resume.id),
+          q.listProjects(resume.candidateId),
+        ]);
+        const approved = facts.filter(f => f.reviewStatus === "confirmed" || f.reviewStatus === "corrected");
+        const usableFacts = approved.length > 0 ? approved : facts;
+        const confirmedFactsText = [
+          ...usableFacts.map(f => `[${f.factType}] ${f.subject}: ${f.factText}`),
+          ...projects.map(p => `[project] ${p.name}: ${p.summary}${p.candidateContribution ? ` (Contribution: ${p.candidateContribution})` : ""}`),
+        ].join("\n");
+        const resumeText = resume.extractedText?.trim() || confirmedFactsText;
+        if (!resumeText) bad("No resume text available to screen.");
+
+        try {
+          const result = await screenResumeForRole({
+            resumeText,
+            confirmedFactsText,
+            jobTitle: job.jobTitle,
+            companyName: job.companyName,
+            seniority: job.seniority,
+            jobDescription: job.jobDescription,
+            competencies: job.competencies.map(c => ({
+              name: c.name,
+              priority: c.priority,
+              expectedDepth: c.expectedDepth,
+              evidenceStatus: c.evidenceStatus,
+            })),
+          });
+          return {
+            resumeId: resume.id,
+            resumeLabel: resume.versionLabel,
+            jobProfileId: job.id,
+            jobTitle: job.jobTitle,
+            companyName: job.companyName,
+            ...result,
+          };
+        } catch (error) {
+          internal(error);
+        }
+      }),
+  }),
+
+  // -------------------------------------------------------------------------
+  // interactive answer training drills
+  // -------------------------------------------------------------------------
+  training: router({
+    generate: protectedProcedure
+      .input(
+        z.object({
+          mode: z.enum(["technical", "behavioral_star", "gap_defense", "system_design"]),
+          topic: z.string().trim().max(240).optional(),
+          jobProfileId: z.string().uuid().optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const profile = await q.getProfile(ctx.user.id);
+        const [facts, projects, job] = await Promise.all([
+          profile ? q.listFacts(profile.id) : Promise.resolve([]),
+          profile ? q.listProjects(profile.id) : Promise.resolve([]),
+          input.jobProfileId ? q.getJobForUser(input.jobProfileId, ctx.user.id) : Promise.resolve(null),
+        ]);
+        const approved = facts.filter(f => f.reviewStatus === "confirmed" || f.reviewStatus === "corrected");
+        const usableFacts = approved.length > 0 ? approved : facts;
+        const candidateContext = [
+          profile ? `Candidate: ${profile.displayName}${profile.headline ? ` (${profile.headline})` : ""}` : "",
+          ...usableFacts.slice(0, 25).map(f => `- [${f.factType}] ${f.subject}: ${f.factText}`),
+          ...projects.slice(0, 6).map(p => `- [project] ${p.name}: ${p.summary}`),
+        ]
+          .filter(Boolean)
+          .join("\n");
+        const jobContext = job
+          ? [
+              `Target role: ${job.jobTitle} at ${job.companyName} (${job.seniority})`,
+              ...job.competencies.slice(0, 10).map(c => `- [P${c.priority}] ${c.name} (${c.evidenceStatus})`),
+            ].join("\n")
+          : undefined;
+
+        try {
+          return await generateTrainingDrill({
+            mode: input.mode,
+            topic: input.topic || undefined,
+            jobContext,
+            candidateContext: candidateContext || undefined,
+          });
+        } catch (error) {
+          internal(error);
+        }
+      }),
+
+    evaluate: protectedProcedure
+      .input(
+        z.object({
+          mode: z.enum(["technical", "behavioral_star", "gap_defense", "system_design"]),
+          question: z.string().trim().min(5).max(800),
+          focusArea: z.string().trim().min(1).max(200),
+          checkpoints: z.array(z.string().max(300)).max(8),
+          answerText: z.string().trim().min(2).max(8000),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        const profile = await q.getProfile(ctx.user.id);
+        const facts = profile ? await q.listFacts(profile.id) : [];
+        const approved = facts.filter(f => f.reviewStatus === "confirmed" || f.reviewStatus === "corrected");
+        const usableFacts = approved.length > 0 ? approved : facts;
+        const candidateContext = usableFacts
+          .slice(0, 20)
+          .map(f => `- [${f.factType}] ${f.subject}: ${f.factText}`)
+          .join("\n");
+
+        try {
+          return await evaluateTrainingDrill({
+            ...input,
+            candidateContext: candidateContext || undefined,
+          });
+        } catch (error) {
+          internal(error);
+        }
+      }),
+
+    transcribe: protectedProcedure
+      .input(
+        z.object({
+          audioBase64: z.string().min(100),
+          mimeType: z.string().min(3).max(60),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const buffer = Buffer.from(input.audioBase64, "base64");
+        try {
+          return await transcribeAnswer(buffer, input.mimeType);
+        } catch (error) {
+          internal(error);
+        }
+      }),
+  }),
+
+  // -------------------------------------------------------------------------
+  // ATS score checker
+  // -------------------------------------------------------------------------
+  ats: router({
+    extractFile: protectedProcedure
+      .input(
+        z.object({
+          filename: z.string().min(1).max(255),
+          mimeType: z.string().min(1).max(120),
+          dataBase64: z.string().min(10),
+        })
+      )
+      .mutation(async ({ input }) => {
+        const buffer = Buffer.from(input.dataBase64, "base64");
+        if (buffer.length > MAX_RESUME_BYTES) bad("Resumes must be 10 MB or smaller.");
+        try {
+          return await extractResumeText(buffer, input.mimeType, input.filename);
+        } catch (error) {
+          bad(error instanceof Error ? error.message : "Could not read that file.");
+        }
+      }),
+
+    getResumeText: protectedProcedure
+      .input(z.object({ resumeId: z.string().uuid() }))
+      .query(async ({ ctx, input }) => {
+        const resume = await q.getResumeForUser(input.resumeId, ctx.user.id);
+        if (!resume) bad("Resume not found.");
+        if (resume.extractedText?.trim()) {
+          return { text: resume.extractedText };
+        }
+        const facts = await q.listFacts(resume.candidateId, resume.id);
+        return { text: facts.map(f => `${f.subject}: ${f.factText}`).join("\n") };
+      }),
+
+    analyze: protectedProcedure
+      .input(
+        z.object({
+          resumeText: z.string().trim().min(50, "Paste or upload at least 50 characters of resume text.").max(30_000),
+          jobProfileId: z.string().uuid().optional(),
+          jobDescription: z.string().trim().max(25_000).optional(),
+        })
+      )
+      .mutation(async ({ ctx, input }) => {
+        let jd = input.jobDescription?.trim() || "";
+        if (!jd && input.jobProfileId) {
+          const job = await q.getJobForUser(input.jobProfileId, ctx.user.id);
+          if (job) jd = job.jobDescription;
+        }
+        try {
+          return await checkAtsScore({
+            resumeText: input.resumeText,
+            jobDescription: jd || undefined,
+          });
+        } catch (error) {
+          internal(error);
+        }
+      }),
   }),
 });
 

@@ -109,51 +109,68 @@ async function transcribeWithGemini(
   instruction: string
 ): Promise<TranscriptionResult> {
   const base = ENV.geminiApiBase.replace(/\/+$/, "");
-  const model = process.env.GEMINI_STT_MODEL || ENV.geminiFastModel;
-  const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
+  const primaryModel = process.env.GEMINI_STT_MODEL || ENV.geminiFastModel;
+  const candidateModels = Array.from(
+    new Set([primaryModel, "gemini-3.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-flash-lite"].filter(Boolean))
+  );
 
-  const response = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": ENV.geminiApiKey,
-    },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [
-          {
-            text: `${instruction} Return only valid JSON with keys "text" (verbatim transcript, or empty string if silent) and "language" (ISO code or null). Do not summarize, paraphrase, or answer the interview question.`,
-          },
-        ],
-      },
-      contents: [
+  const payload = JSON.stringify({
+    systemInstruction: {
+      parts: [
         {
-          role: "user",
-          parts: [
-            { text: "Transcribe this audio recording verbatim." },
-            { inlineData: { mimeType: type, data: buffer.toString("base64") } },
-          ],
+          text: `${instruction} Return only valid JSON with keys "text" (verbatim transcript, or empty string if silent) and "language" (ISO code or null). Do not summarize, paraphrase, or answer the interview question.`,
         },
       ],
-      generationConfig: {
-        responseMimeType: "application/json",
-        responseJsonSchema: {
-          type: "object",
-          properties: {
-            text: { type: "string" },
-            language: { type: ["string", "null"] },
-          },
-          required: ["text", "language"],
-          additionalProperties: false,
-        },
+    },
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { text: "Transcribe this audio recording verbatim." },
+          { inlineData: { mimeType: type, data: buffer.toString("base64") } },
+        ],
       },
-    }),
-    signal: AbortSignal.timeout(120_000),
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseJsonSchema: {
+        type: "object",
+        properties: {
+          text: { type: "string" },
+          language: { type: ["string", "null"] },
+        },
+        required: ["text", "language"],
+        additionalProperties: false,
+      },
+    },
   });
 
-  if (!response.ok) {
-    const detail = await response.text().catch(() => "");
-    throw new Error(`Gemini transcription failed (${response.status}). ${detail.slice(0, 200)}`);
+  let usedModel = primaryModel;
+  let response: Response | null = null;
+
+  for (let i = 0; i < candidateModels.length; i++) {
+    const model = candidateModels[i];
+    usedModel = model;
+    const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
+    response = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": ENV.geminiApiKey,
+      },
+      body: payload,
+      signal: AbortSignal.timeout(120_000),
+    });
+    if (response.ok) break;
+    const retryable = response.status === 429 || response.status >= 500 || response.status === 404;
+    if (!retryable || i === candidateModels.length - 1) break;
+    await response.body?.cancel().catch(() => undefined);
+    await new Promise(resolve => setTimeout(resolve, 600));
+  }
+
+  if (!response || !response.ok) {
+    const detail = response ? await response.text().catch(() => "") : "";
+    throw new Error(`Gemini transcription failed (${response?.status ?? 500}). ${detail.slice(0, 200)}`);
   }
 
   const json = (await response.json()) as {
@@ -180,6 +197,6 @@ async function transcribeWithGemini(
     confidence: null,
     language: parsed.language ?? null,
     duration: null,
-    sttModel: model,
+    sttModel: usedModel,
   };
 }

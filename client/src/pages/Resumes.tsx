@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill, formatDate } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import {
@@ -100,8 +100,8 @@ export default function Resumes() {
         actions={
           <Dialog open={open} onOpenChange={value => (stage === "idle" ? setOpen(value) : undefined)}>
             <DialogTrigger asChild>
-              <Button className="gap-2 font-mono text-[11px] uppercase tracking-[0.12em]">
-                <Upload className="h-3.5 w-3.5" /> Upload resume
+              <Button className="gap-2 rounded-full px-4">
+                <Upload className="h-4 w-4" /> Upload resume
               </Button>
             </DialogTrigger>
             <DialogContent className="sm:max-w-md">
@@ -118,7 +118,7 @@ export default function Resumes() {
                     ref={inputRef}
                     type="file"
                     accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-                    className="block w-full rounded-[5px] border border-white/10 bg-white/[0.03] px-3 py-2 text-[12.5px] text-muted-foreground file:mr-3 file:rounded file:border-0 file:bg-[color:var(--signal)]/15 file:px-2.5 file:py-1 file:font-mono file:text-[10px] file:uppercase file:tracking-[0.1em] file:text-[color:var(--signal)]"
+                    className="block w-full rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs text-zinc-300 file:mr-3 file:rounded-lg file:border-0 file:bg-[#ff5a1f]/15 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-[#ff8a5c]"
                     onChange={e => {
                       const chosen = e.target.files?.[0] ?? null;
                       setFile(chosen);
@@ -131,7 +131,7 @@ export default function Resumes() {
                   <Input value={label} onChange={e => setLabel(e.target.value)} placeholder="Backend CV · Nov 2026" maxLength={80} />
                 </div>
                 {stage !== "idle" && (
-                  <div className="flex items-center gap-2 rounded-md border border-[color:var(--signal)]/20 bg-[color:var(--signal)]/[0.05] px-3 py-2 text-[12px] text-[color:var(--signal)]">
+                  <div className="flex items-center gap-2 rounded-xl border border-[#ff5a1f]/35 bg-[#ff5a1f]/12 px-3 py-2 text-xs text-[#ff8a5c]">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     {stage === "uploading" ? "Uploading…" : "Extracting facts, this can take up to a minute…"}
                   </div>
@@ -150,6 +150,12 @@ export default function Resumes() {
         }
       />
 
+      <div className="panel-quiet mb-6 px-4 py-3 text-xs leading-relaxed text-zinc-300">
+        <span className="font-semibold text-[#ff8a5c]">How this works:</span> Upload your PDF or DOCX resume, open it to confirm
+        the extracted facts, and then head to <Link href="/job-board" className="font-semibold text-[#ff7a45] hover:underline">Job board</Link> or{" "}
+        <Link href="/readiness" className="font-semibold text-[#ff7a45] hover:underline">Screening</Link>.
+      </div>
+
       {list.isLoading ? (
         <LoadingBlock label="Loading resumes" />
       ) : list.error ? (
@@ -164,37 +170,37 @@ export default function Resumes() {
         <div className="space-y-3">
           {list.data!.map(resume => (
             <div key={resume.id} className="panel flex flex-wrap items-center gap-4 p-4">
-              <div className="flex h-10 w-10 items-center justify-center rounded-[5px] border border-white/10 bg-white/[0.03]">
-                <FileText className="h-4 w-4 text-white/50" />
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-[#ff5a1f]/15">
+                <FileText className="h-4 w-4 text-[#ff7a45]" />
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Link href={`/resumes/${resume.id}`} className="truncate text-[14px] text-white hover:text-[color:var(--signal)]">
+                  <Link href={`/resumes/${resume.id}`} className="truncate text-sm font-bold text-white hover:text-[#ff7a45]">
                     {resume.versionLabel}
                   </Link>
                   {resume.isActive && <StatusPill status="active" />}
                   <StatusPill status={resume.extractionStatus} />
                 </div>
-                <div className="mt-1 font-mono text-[10.5px] text-muted-foreground">
+                <div className="mt-1 text-xs text-zinc-400">
                   {resume.originalFilename} · {(resume.fileSize / 1024).toFixed(0)} KB · uploaded {formatDate(resume.createdAt)}
                   {resume.pageCount ? ` · ${resume.pageCount} page${resume.pageCount === 1 ? "" : "s"}` : ""}
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {!resume.isActive && (
-                  <Button variant="ghost" size="sm" className="font-mono text-[10px] uppercase tracking-[0.1em]" onClick={() => setActive.mutate({ resumeId: resume.id })}>
+                  <Button variant="ghost" size="sm" className="rounded-full text-xs" onClick={() => setActive.mutate({ resumeId: resume.id })}>
                     Set active
                   </Button>
                 )}
                 <Link href={`/resumes/${resume.id}`}>
-                  <Button variant="secondary" size="sm" className="font-mono text-[10px] uppercase tracking-[0.1em]">
+                  <Button variant="outline" size="sm" className="rounded-full text-xs">
                     Review facts
                   </Button>
                 </Link>
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-muted-foreground hover:text-[color:var(--danger)]"
+                  className="text-zinc-500 hover:bg-rose-500/15 hover:text-rose-300"
                   onClick={() => {
                     if (confirm("Delete this resume and its extracted facts? Completed interviews keep their own snapshot.")) {
                       remove.mutate({ resumeId: resume.id });

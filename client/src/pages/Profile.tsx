@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { ErrorNote, LoadingBlock, PageHeader, SectionLabel } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -144,7 +144,7 @@ export default function Profile() {
               <SectionLabel className="mb-4">Interview preferences</SectionLabel>
               <div className="space-y-5">
                 <div>
-                  <div className="mb-2 text-[12.5px] text-white">Style</div>
+                  <div className="mb-2 text-xs font-semibold text-white">Style</div>
                   <div className="flex flex-wrap gap-2">
                     {STYLES.map(style => (
                       <Choice key={style} active={form.style === style} onClick={() => setForm({ ...form, style })}>
@@ -154,7 +154,7 @@ export default function Profile() {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-2 text-[12.5px] text-white">Pressure</div>
+                  <div className="mb-2 text-xs font-semibold text-white">Pressure</div>
                   <div className="flex flex-wrap gap-2">
                     {DIFFICULTIES.map(difficulty => (
                       <Choice
@@ -175,7 +175,7 @@ export default function Profile() {
 
             {save.error && <ErrorNote>{save.error.message}</ErrorNote>}
 
-            <Button type="submit" className="w-full font-mono text-[11px] uppercase tracking-[0.14em]" disabled={save.isPending}>
+            <Button type="submit" className="w-full rounded-full" disabled={save.isPending}>
               {save.isPending ? "Saving…" : "Save profile"}
             </Button>
           </div>
@@ -188,9 +188,9 @@ export default function Profile() {
 function Field({ label, hint, required, children }: { label: string; hint?: string; required?: boolean; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[12.5px] text-white">
+      <span className="mb-1.5 block text-xs font-semibold text-zinc-100">
         {label}
-        {required && <span className="ml-1 text-[color:var(--signal)]">*</span>}
+        {required && <span className="ml-1 text-[#ff7a45]">*</span>}
       </span>
       {children}
       {hint && <span className="mt-1.5 block text-[11px] leading-relaxed text-muted-foreground">{hint}</span>}
@@ -203,10 +203,10 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-[4px] border px-2.5 py-1 font-mono text-[10.5px] uppercase tracking-[0.1em] transition-colors ${
+      className={`rounded-full border px-3 py-1 text-xs font-medium capitalize transition-colors ${
         active
-          ? "border-[color:var(--signal)]/50 bg-[color:var(--signal)]/10 text-white"
-          : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-white"
+          ? "border-orange-400 bg-[#ff5a1f]/15 text-[#ff8a5c] font-semibold"
+          : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/15 hover:text-white"
       }`}
     >
       {children}

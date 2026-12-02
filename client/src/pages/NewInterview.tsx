@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -108,15 +108,15 @@ export default function NewInterview() {
                   key={resume.id}
                   onClick={() => setResumeId(resume.id)}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-[5px] border px-3 py-2.5 text-left transition-colors",
+                    "flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors",
                     selectedResume?.id === resume.id
-                      ? "border-[color:var(--signal)]/45 bg-[color:var(--signal)]/[0.06]"
-                      : "border-white/[0.08] hover:border-white/20"
+                      ? "border-[#ff5a1f]/55 bg-[#ff5a1f]/14"
+                      : "border-white/10 hover:border-white/15"
                   )}
                 >
                   <span>
-                    <span className="block text-[13px] text-white">{resume.versionLabel}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="block text-sm font-semibold text-white">{resume.versionLabel}</span>
+                    <span className="text-xs text-zinc-400">
                       {resume.originalFilename} · {resume.pageCount ?? "?"} pages
                     </span>
                   </span>
@@ -137,15 +137,15 @@ export default function NewInterview() {
                     setFocus([]);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between rounded-[5px] border px-3 py-2.5 text-left transition-colors",
+                    "flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left transition-colors",
                     selectedJob?.id === job.id
-                      ? "border-[color:var(--signal)]/45 bg-[color:var(--signal)]/[0.06]"
-                      : "border-white/[0.08] hover:border-white/20"
+                      ? "border-[#ff5a1f]/55 bg-[#ff5a1f]/14"
+                      : "border-white/10 hover:border-white/15"
                   )}
                 >
                   <span>
-                    <span className="block text-[13px] text-white">{job.jobTitle}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground">
+                    <span className="block text-sm font-semibold text-white">{job.jobTitle}</span>
+                    <span className="text-xs text-zinc-400">
                       {job.companyName} · {job.seniority}
                     </span>
                   </span>
@@ -162,14 +162,14 @@ export default function NewInterview() {
                   key={item.seconds}
                   onClick={() => setDuration(item.seconds)}
                   className={cn(
-                    "rounded-[5px] border px-3 py-3 text-left transition-colors",
+                    "rounded-xl border px-3 py-3 text-left transition-colors",
                     duration === item.seconds
-                      ? "border-[color:var(--signal)]/45 bg-[color:var(--signal)]/[0.06]"
-                      : "border-white/[0.08] hover:border-white/20"
+                      ? "border-[#ff5a1f]/55 bg-[#ff5a1f]/14"
+                      : "border-white/10 hover:border-white/15"
                   )}
                 >
-                  <span className="code block text-[14px] text-white">{item.label}</span>
-                  <span className="mt-0.5 block text-[10.5px] text-muted-foreground">{item.hint}</span>
+                  <span className="code block text-sm font-bold text-white">{item.label}</span>
+                  <span className="mt-0.5 block text-[11px] text-zinc-400">{item.hint}</span>
                 </button>
               ))}
             </div>
@@ -183,14 +183,14 @@ export default function NewInterview() {
                   key={item.value}
                   onClick={() => setType(item.value)}
                   className={cn(
-                    "rounded-[5px] border px-3 py-2.5 text-left transition-colors",
+                    "rounded-xl border px-3.5 py-2.5 text-left transition-colors",
                     type === item.value
-                      ? "border-[color:var(--signal)]/45 bg-[color:var(--signal)]/[0.06]"
-                      : "border-white/[0.08] hover:border-white/20"
+                      ? "border-[#ff5a1f]/55 bg-[#ff5a1f]/14"
+                      : "border-white/10 hover:border-white/15"
                   )}
                 >
-                  <span className="block text-[13px] text-white">{item.label}</span>
-                  <span className="mt-0.5 block text-[10.5px] text-muted-foreground">{item.hint}</span>
+                  <span className="block text-sm font-semibold text-white">{item.label}</span>
+                  <span className="mt-0.5 block text-[11px] text-zinc-400">{item.hint}</span>
                 </button>
               ))}
             </div>
@@ -198,8 +198,8 @@ export default function NewInterview() {
             {competencies.length > 0 && (
               <div className="mt-5">
                 <div className="mb-2 flex items-center justify-between">
-                  <span className="text-[12.5px] text-white">Focus areas</span>
-                  <span className="font-mono text-[10px] text-muted-foreground">{focus.length} / 6 selected</span>
+                  <span className="text-xs font-semibold text-white">Focus areas</span>
+                  <span className="text-xs text-zinc-400">{focus.length} / 6 selected</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {competencies.map(competency => {
@@ -213,13 +213,13 @@ export default function NewInterview() {
                           )
                         }
                         className={cn(
-                          "rounded-full border px-2.5 py-1 text-[11px] transition-colors",
+                          "rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
                           active
-                            ? "border-[color:var(--signal)]/50 bg-[color:var(--signal)]/10 text-white"
-                            : "border-white/10 text-muted-foreground hover:border-white/25 hover:text-white"
+                            ? "border-orange-400 bg-[#ff5a1f]/15 text-[#ff8a5c]"
+                            : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/15 hover:text-white"
                         )}
                       >
-                        {competency.priority <= 2 && <span className="mr-1 text-[color:var(--signal)]">•</span>}
+                        {competency.priority <= 2 && <span className="mr-1 text-[#ff7a45]">•</span>}
                         {competency.name}
                       </button>
                     );
@@ -245,9 +245,9 @@ export default function NewInterview() {
                 ["Focus", focus.length ? focus.join(", ") : "Balanced coverage"],
                 ["Competencies", `${competencies.length} planned objectives`],
               ].map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-4 border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
-                  <dt className="shrink-0 text-muted-foreground">{k}</dt>
-                  <dd className="text-right text-white">{v}</dd>
+                <div key={k} className="flex justify-between gap-4 border-b border-white/[0.07] pb-2 last:border-0 last:pb-0">
+                  <dt className="shrink-0 text-zinc-400">{k}</dt>
+                  <dd className="text-right font-medium text-white">{v}</dd>
                 </div>
               ))}
             </dl>
@@ -255,19 +255,19 @@ export default function NewInterview() {
 
           <div className="panel p-5">
             <div className="mb-2 flex items-center gap-2">
-              <Mic className="h-4 w-4 text-[color:var(--signal)]" />
-              <span className="text-[13px] text-white">Voice and audio</span>
+              <Mic className="h-4 w-4 text-[#ff7a45]" />
+              <span className="text-sm font-semibold text-white">Voice and audio</span>
             </div>
-            <label className="flex items-start gap-2.5 text-[12px] leading-relaxed text-muted-foreground">
+            <label className="flex items-start gap-2.5 text-xs leading-relaxed text-zinc-300">
               <Checkbox className="mt-0.5" checked={consent} onCheckedChange={value => setConsent(value === true)} />
               <span>
                 I consent to my spoken answers being processed for transcription. Raw audio is not retained by default;
                 transcripts and assessments are stored so I can review the report. Policy consent-v1.
               </span>
             </label>
-            <div className="mt-3 flex items-start gap-2 rounded border border-white/[0.06] bg-white/[0.02] p-2.5">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/40" />
-              <p className="text-[11px] leading-relaxed text-muted-foreground">
+            <div className="mt-3 flex items-start gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-zinc-500" />
+              <p className="text-[11px] leading-relaxed text-zinc-400">
                 Microphone access is requested in the next step. If voice fails, you can type answers in the same session.
               </p>
             </div>
@@ -276,7 +276,7 @@ export default function NewInterview() {
           {prepare.error && <ErrorNote>{prepare.error.message}</ErrorNote>}
 
           <Button
-            className="h-11 w-full gap-2 font-mono text-[11px] uppercase tracking-[0.14em]"
+            className="h-11 w-full gap-2 rounded-full"
             disabled={!consent || prepare.isPending || !selectedResume || !selectedJob}
             onClick={() => {
               if (!selectedResume || !selectedJob) return;

@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill, formatDate, formatDuration } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ChevronRight,
   CircleAlert,
+  Dumbbell,
   Gauge,
   Lightbulb,
   Loader2,
@@ -20,6 +21,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useRoute } from "wouter";
+import { PolarAngleAxis, PolarGrid, Radar, RadarChart, ResponsiveContainer } from "recharts";
 
 type EvalDimension = {
   key: string;
@@ -160,8 +162,8 @@ export default function Report() {
         <div className="panel mb-6 flex items-start gap-3 p-6">
           <Loader2 className="mt-0.5 h-4 w-4 animate-spin text-[color:var(--signal)]" />
           <div>
-            <div className="text-[14px] text-white">Scoring your answers against the rubric</div>
-            <p className="mt-1 text-[12.5px] text-muted-foreground">
+            <div className="text-sm font-semibold text-white">Scoring your answers against the rubric</div>
+            <p className="mt-1 text-xs text-zinc-400">
               The evaluator is reading the full transcript and linking every finding to a turn. This page refreshes automatically.
             </p>
           </div>
@@ -181,10 +183,10 @@ export default function Report() {
       {report?.status === "complete" && (
         <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
           <div className="space-y-6">
-            <section className="panel corner-ticks p-6">
+            <section className="panel p-6">
               <SectionLabel className="mb-3">Overall assessment</SectionLabel>
-              <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-white/90">{report.overallSummary}</p>
-              <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/5 pt-4 font-mono text-[10.5px] uppercase tracking-[0.12em] text-muted-foreground">
+              <p className="whitespace-pre-wrap text-sm leading-relaxed text-zinc-100">{report.overallSummary}</p>
+              <div className="mt-5 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/[0.07] pt-4 text-xs text-zinc-400">
                 <span>Rubric {data.rubricVersion}</span>
                 <span>Evaluator {report.evaluatorVersion ?? "—"}</span>
                 <span>Report v{report.reportVersion}</span>
@@ -194,13 +196,37 @@ export default function Report() {
             <section className="panel p-6">
               <div className="mb-4 flex items-center justify-between">
                 <SectionLabel>Dimensions</SectionLabel>
-                <span className="font-mono text-[10px] text-muted-foreground">1–5 scale · coverage shown per dimension</span>
+                <span className="text-xs text-zinc-400">1–5 scale · coverage shown per dimension</span>
               </div>
+              {dimensions.some(d => d.rating != null) && (
+                <div className="panel-quiet mb-6 h-60 w-full p-2">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <RadarChart
+                      data={dimensions.map(d => ({
+                        dimension: d.name.replace(" understanding", "").replace(" knowledge", ""),
+                        score: d.rating ?? 0,
+                        fullMark: 5,
+                      }))}
+                    >
+                      <PolarGrid stroke="rgba(255,255,255,0.1)" />
+                      <PolarAngleAxis dataKey="dimension" tick={{ fill: "#9ca3af", fontSize: 11 }} />
+                      <Radar
+                        name="Score"
+                        dataKey="score"
+                        stroke="#ff5a1f"
+                        fill="#ff5a1f"
+                        fillOpacity={0.18}
+                        strokeWidth={2}
+                      />
+                    </RadarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
               <div className="space-y-5">
                 {dimensions.map(dimension => (
                   <div key={dimension.key}>
                     <div className="flex items-baseline justify-between gap-3">
-                      <span className="text-[13.5px] text-white">{dimension.name}</span>
+                      <span className="text-sm font-semibold text-white">{dimension.name}</span>
                       <span className="flex items-baseline gap-2">
                         <span className={cn("code text-[15px]", bandTone(dimension.band))}>
                           {dimension.rating == null ? "—" : dimension.rating.toFixed(1)}
@@ -222,20 +248,20 @@ export default function Report() {
                                 : dimension.rating >= 3
                                   ? "bg-[color:var(--signal)]"
                                   : "bg-[color:var(--amber)]"
-                              : "bg-white/[0.07]"
+                              : "bg-white/[0.08]"
                           )}
                         />
                       ))}
                     </div>
-                    <p className="mt-2 text-[12px] leading-relaxed text-muted-foreground">{dimension.rationale || "No rationale recorded."}</p>
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted-foreground">
-                      <span>coverage {Math.round(dimension.coverage * 100)}%</span>
-                      {dimension.confidence != null && <span>confidence {Math.round(dimension.confidence * 100)}%</span>}
+                    <p className="mt-2 text-xs leading-relaxed text-zinc-300">{dimension.rationale || "No rationale recorded."}</p>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-400">
+                      <span>Coverage {Math.round(dimension.coverage * 100)}%</span>
+                      {dimension.confidence != null && <span>Confidence {Math.round(dimension.confidence * 100)}%</span>}
                       {dimension.evidenceTurnIds.slice(0, 6).map(turnId => (
                         <button
                           key={turnId}
                           onClick={() => jumpToTurn(turnId)}
-                          className="rounded border border-white/10 px-1.5 py-0.5 text-[color:var(--signal)] hover:border-[color:var(--signal)]/40"
+                          className="rounded-md border border-white/10 bg-white/[0.03] px-1.5 py-0.5 text-[11px] font-semibold text-[#ff7a45] hover:border-orange-400"
                         >
                           #{turnIndexById.get(turnId) ?? "?"}
                         </button>
@@ -265,9 +291,9 @@ export default function Report() {
                     </div>
                     <ul className="space-y-3">
                       {items.map(finding => (
-                        <li key={finding.id} className="rounded-[5px] border border-white/[0.07] p-3.5">
-                          <div className="text-[13px] font-medium text-white">{finding.title}</div>
-                          <p className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{finding.detail}</p>
+                        <li key={finding.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-3.5">
+                          <div className="text-sm font-semibold text-white">{finding.title}</div>
+                          <p className="mt-1 text-xs leading-relaxed text-zinc-300">{finding.detail}</p>
                           {finding.practiceAction && (
                             <p className="mt-2 flex gap-1.5 text-[12px] leading-relaxed text-[color:var(--signal)]/90">
                               <Target className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {finding.practiceAction}
@@ -286,6 +312,16 @@ export default function Report() {
                               ))}
                             </div>
                           )}
+                          {(category === "gap" || category === "recommendation") && (
+                            <div className="mt-2.5">
+                              <Link
+                                href={`/training?mode=${category === "gap" ? "gap_defense" : "technical"}&topic=${encodeURIComponent(finding.title)}`}
+                                className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[color:var(--signal)] hover:underline"
+                              >
+                                <Dumbbell className="h-3 w-3" /> Practice in Training Studio ↗
+                              </Link>
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>
@@ -298,12 +334,12 @@ export default function Report() {
               <div className="mb-3 flex items-center justify-between">
                 <SectionLabel>Transcript with per-answer feedback</SectionLabel>
                 {turns.length > 10 && (
-                  <button onClick={() => setShowAllTurns(value => !value)} className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground hover:text-white">
+                  <button onClick={() => setShowAllTurns(value => !value)} className="text-xs font-semibold text-[#ff7a45] hover:underline">
                     {showAllTurns ? "Show latest" : `Show all ${turns.length} turns`}
                   </button>
                 )}
               </div>
-              <div ref={transcriptRef} className="max-h-[70vh] space-y-4 overflow-y-auto pr-1">
+              <div ref={transcriptRef} className="max-h-[70vh] space-y-4 overflow-y-auto pr-1 scroll-thin">
                 {visibleTurns.map(turn => {
                   const isInterviewer = turn.speaker === "interviewer";
                   const answerRubric = (turn.evaluation?.dimensionResults ?? []).filter(d => d.scope === "answer");
@@ -314,36 +350,36 @@ export default function Report() {
                       key={turn.id}
                       id={`turn-${turn.id}`}
                       className={cn(
-                        "rounded-[6px] border p-3.5 transition-colors",
+                        "rounded-xl border p-3.5 transition-colors",
                         highlight === turn.id
-                          ? "border-[color:var(--signal)]/50 bg-[color:var(--signal)]/[0.07]"
-                          : "border-white/[0.07] bg-white/[0.015]"
+                          ? "border-orange-500 bg-[#ff5a1f]/15"
+                          : "border-white/10 bg-white/[0.025]"
                       )}
                     >
                       <div className="mb-1.5 flex flex-wrap items-center gap-2">
-                        <span className={cn("label-mono", isInterviewer ? "text-[color:var(--signal)]" : "text-white/70")}>
+                        <span className={cn("label-mono", isInterviewer ? "!text-[#ff8a5c]" : "!text-zinc-200")}>
                           {isInterviewer ? "Interviewer" : "Candidate"} · #{turn.turnIndex}
                         </span>
                         {isInterviewer && turn.turnType !== "question" && (
-                          <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-muted-foreground">
+                          <span className="rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-medium text-zinc-400">
                             {turn.turnType.replace(/_/g, " ")}
                           </span>
                         )}
                         {isInterviewer && action && (
-                          <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.1em] text-[color:var(--signal)]/80">
+                          <span className="rounded-md border border-[#ff5a1f]/35 bg-[#ff5a1f]/12 px-1.5 py-0.5 text-[10px] font-medium text-[#ff8a5c]">
                             {action.replace(/_/g, " ")}
                           </span>
                         )}
                         {!isInterviewer && turn.answerDurationMs ? (
-                          <span className="font-mono text-[10px] text-muted-foreground">{formatDuration(Math.round(turn.answerDurationMs / 1000))}</span>
+                          <span className="text-xs text-zinc-500">{formatDuration(Math.round(turn.answerDurationMs / 1000))}</span>
                         ) : null}
                       </div>
-                      <p className="whitespace-pre-wrap text-[12.5px] leading-relaxed text-white/90">{turn.text}</p>
+                      <p className="whitespace-pre-wrap text-xs leading-relaxed text-zinc-100">{turn.text}</p>
 
                       {!isInterviewer && turn.evaluation && (
-                        <div className="mt-3 border-t border-white/5 pt-3">
+                        <div className="mt-3 border-t border-white/10 pt-3">
                           {turn.evaluation.answerSummary && (
-                            <p className="text-[11.5px] leading-relaxed text-muted-foreground">{turn.evaluation.answerSummary}</p>
+                            <p className="text-xs leading-relaxed text-zinc-300">{turn.evaluation.answerSummary}</p>
                           )}
                           {answerRubric.length > 0 && (
                             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -351,14 +387,14 @@ export default function Report() {
                                 <span
                                   key={dim.key}
                                   className={cn(
-                                    "rounded-full border px-2 py-0.5 font-mono text-[9.5px] uppercase tracking-[0.08em]",
+                                    "rounded-full border px-2 py-0.5 text-[10.5px] font-semibold",
                                     dim.rating == null
-                                      ? "border-white/10 text-muted-foreground"
+                                      ? "border-white/10 bg-white/[0.04] text-zinc-400"
                                       : dim.rating >= 4
-                                        ? "border-[color:var(--ok)]/30 text-[color:var(--ok)]"
+                                        ? "border-emerald-400/30 bg-emerald-400/12 text-emerald-300"
                                         : dim.rating >= 3
-                                          ? "border-[color:var(--signal)]/30 text-[color:var(--signal)]"
-                                          : "border-[color:var(--amber)]/30 text-[color:var(--amber)]"
+                                          ? "border-[#ff5a1f]/35 bg-[#ff5a1f]/12 text-[#ff8a5c]"
+                                          : "border-amber-400/30 bg-amber-500/12 text-amber-300"
                                   )}
                                   title={dim.rationale}
                                 >
@@ -368,16 +404,16 @@ export default function Report() {
                             </div>
                           )}
                           {quote && (
-                            <p className="mt-2 flex gap-1.5 text-[11px] italic leading-relaxed text-white/50">
-                              <MessageSquareQuote className="mt-0.5 h-3 w-3 shrink-0" /> “{quote}”
+                            <p className="mt-2 flex gap-1.5 text-xs italic leading-relaxed text-zinc-400">
+                              <MessageSquareQuote className="mt-0.5 h-3.5 w-3.5 shrink-0" /> “{quote}”
                             </p>
                           )}
                           {((turn.evaluation.conceptsMissing ?? []).length > 0 ||
                             (turn.evaluation.uncertaintyFlags ?? []).length > 0) && (
-                            <div className="mt-2 space-y-1 text-[11px] leading-relaxed">
+                            <div className="mt-2 space-y-1 text-xs leading-relaxed">
                               {(turn.evaluation.conceptsMissing ?? []).length > 0 && (
-                                <p className="text-muted-foreground">
-                                  <span className="text-white/60">Not evidenced:</span> {(turn.evaluation.conceptsMissing ?? []).join(", ")}
+                                <p className="text-zinc-300">
+                                  <span className="font-semibold text-zinc-200">Not evidenced:</span> {(turn.evaluation.conceptsMissing ?? []).join(", ")}
                                 </p>
                               )}
                               {(turn.evaluation.uncertaintyFlags ?? []).length > 0 && (
@@ -411,9 +447,9 @@ export default function Report() {
                   ["Longest answer", metrics.longestAnswerWords != null ? `${metrics.longestAnswerWords} words` : "—"],
                   ["Transcript confidence", metrics.transcriptionConfidence != null ? `${Math.round(Number(metrics.transcriptionConfidence) * 100)}%` : "—"],
                 ].map(([label, value]) => (
-                  <div key={String(label)} className="flex justify-between gap-3 border-b border-white/[0.05] pb-2 last:border-0 last:pb-0">
-                    <dt className="text-muted-foreground">{label}</dt>
-                    <dd className="code text-white">{String(value)}</dd>
+                  <div key={String(label)} className="flex justify-between gap-3 border-b border-white/[0.07] pb-2 last:border-0 last:pb-0">
+                    <dt className="text-zinc-400">{label}</dt>
+                    <dd className="code font-semibold text-white">{String(value)}</dd>
                   </div>
                 ))}
               </dl>
@@ -431,7 +467,7 @@ export default function Report() {
                 <ul className="space-y-1.5">
                   {(coverage.competencies ?? []).map(competency => (
                     <li key={competency.name} className="flex items-center justify-between gap-2 text-[11.5px]">
-                      <span className={competency.covered ? "text-white/80" : "text-muted-foreground"}>
+                      <span className={competency.covered ? "font-medium text-white" : "text-zinc-400"}>
                         {competency.covered ? "●" : "○"} {competency.name}
                       </span>
                       <span className="font-mono text-[10px] text-muted-foreground">{competency.askedCount} asked</span>
@@ -453,7 +489,7 @@ export default function Report() {
                 <ul className="space-y-1 font-mono text-[10.5px] text-muted-foreground">
                   {Object.entries(data.sourceRevisions).map(([source, revision]) => (
                     <li key={source} className="truncate">
-                      {source}: <span className="text-white/70">{String(revision).slice(0, 12)}</span>
+                      {source}: <span className="font-semibold text-zinc-100">{String(revision).slice(0, 12)}</span>
                     </li>
                   ))}
                 </ul>
@@ -465,7 +501,7 @@ export default function Report() {
 
             <div className="panel p-5">
               <div className="mb-2 flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-white/40" />
+                <ShieldCheck className="h-4 w-4 text-[#ff7a45]" />
                 <SectionLabel>How to read this</SectionLabel>
               </div>
               <p className="text-[11px] leading-relaxed text-muted-foreground">

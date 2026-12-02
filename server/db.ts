@@ -134,12 +134,15 @@ export async function getUserByOpenId(openId: string) {
 }
 
 export const GUEST_OPEN_ID = "guest-candidate";
+let cachedGuestUser: Awaited<ReturnType<typeof getUserByOpenId>> | null = null;
 
 /**
  * Resolve the shared local/guest user when no OAuth session is present so the
- * app can be used without signing in.
+ * app can be used without signing in. Cached in memory to avoid a DB query on
+ * every API request.
  */
 export async function getOrCreateGuestUser() {
+  if (cachedGuestUser) return cachedGuestUser;
   const db = await getDb();
   if (!db) return null;
 
@@ -155,6 +158,7 @@ export async function getOrCreateGuestUser() {
       });
       user = await getUserByOpenId(GUEST_OPEN_ID);
     }
+    if (user) cachedGuestUser = user;
     return user ?? null;
   } catch (error) {
     console.warn("[Auth] Failed to resolve guest user:", error);

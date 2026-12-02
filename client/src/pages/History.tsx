@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { EmptyState, ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill, formatDate, formatDuration } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { trpc } from "@/lib/trpc";
@@ -103,7 +103,7 @@ export default function History() {
         ].map(([label, value]) => (
           <div key={label} className="panel px-4 py-3.5">
             <div className="label-mono">{label}</div>
-            <div className="code mt-1.5 text-xl text-white">{value}</div>
+            <div className="code mt-1.5 text-xl font-bold text-white">{value}</div>
           </div>
         ))}
       </div>
@@ -117,7 +117,7 @@ export default function History() {
               <select
                 value={baseId}
                 onChange={event => setBaseId(event.target.value)}
-                className="w-full rounded-[5px] border border-white/10 bg-black/30 px-3 py-2 text-[12.5px] text-white outline-none focus:border-[color:var(--signal)]/40"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500"
               >
                 <option value="">Select a session…</option>
                 {completed.map(session => (
@@ -132,7 +132,7 @@ export default function History() {
               <select
                 value={targetId}
                 onChange={event => setTargetId(event.target.value)}
-                className="w-full rounded-[5px] border border-white/10 bg-black/30 px-3 py-2 text-[12.5px] text-white outline-none focus:border-[color:var(--signal)]/40"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs text-zinc-100 outline-none focus:border-orange-500"
               >
                 <option value="">Select a session…</option>
                 {completed.map(session => (
@@ -163,12 +163,12 @@ export default function History() {
               </div>
               <div className="space-y-2">
                 {compare.data.deltas.map(delta => (
-                  <div key={delta.key} className="flex items-center justify-between gap-3 border-b border-white/[0.05] pb-2 last:border-0">
-                    <span className="text-[12.5px] text-white/85">{delta.name}</span>
-                    <span className="flex items-center gap-3 font-mono text-[11px]">
-                      <span className="text-muted-foreground">{delta.base?.toFixed(1) ?? "—"}</span>
-                      <span className="text-white/30">→</span>
-                      <span className="text-white">{delta.target?.toFixed(1) ?? "—"}</span>
+                  <div key={delta.key} className="flex items-center justify-between gap-3 border-b border-white/[0.07] pb-2 last:border-0">
+                    <span className="text-xs font-medium text-zinc-200">{delta.name}</span>
+                    <span className="flex items-center gap-3 text-xs font-medium">
+                      <span className="text-zinc-400">{delta.base?.toFixed(1) ?? "—"}</span>
+                      <span className="text-zinc-500">→</span>
+                      <span className="font-bold text-white">{delta.target?.toFixed(1) ?? "—"}</span>
                       {delta.delta == null ? (
                         <Minus className="h-3.5 w-3.5 text-muted-foreground" />
                       ) : delta.delta > 0 ? (
@@ -204,7 +204,7 @@ export default function History() {
           }
         />
       ) : (
-        <div className="panel divide-y divide-white/[0.05]">
+        <div className="panel divide-y divide-white/[0.06]">
           {sessions.map(session => {
             const scores = (session.dimensionScores ?? []) as DimensionScore[];
             const avg = average(scores);
@@ -213,32 +213,32 @@ export default function History() {
               <div key={session.id} className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[13.5px] text-white">{session.jobTitle ?? "Untitled role"}</span>
-                    {session.companyName && <span className="text-[12px] text-muted-foreground">· {session.companyName}</span>}
+                    <span className="text-sm font-semibold text-white">{session.jobTitle ?? "Untitled role"}</span>
+                    {session.companyName && <span className="text-xs text-zinc-400">· {session.companyName}</span>}
                     <StatusPill status={session.reportStatus === "complete" ? "complete" : session.status} />
                   </div>
-                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted-foreground">
+                  <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-400">
                     <span>{formatDate(session.createdAt)}</span>
                     <span>{TYPE_LABEL[session.interviewType] ?? session.interviewType}</span>
                     <span>{formatDuration(session.durationSeconds)}</span>
                     <span>{session.answerCount} answers</span>
-                    {session.resumeLabel && <span className="normal-case">{session.resumeLabel}</span>}
+                    {session.resumeLabel && <span>{session.resumeLabel}</span>}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-3">
                   {avg != null && (
-                    <div className="flex gap-1" title="Dimension ratings">
+                    <div className="flex items-center gap-1" title="Dimension ratings">
                       {[1, 2, 3, 4, 5].map(step => (
                         <span
                           key={step}
                           className={cn(
-                            "h-4 w-1 rounded-full",
-                            step <= Math.round(avg) ? (avg >= 4 ? "bg-[color:var(--ok)]" : avg >= 3 ? "bg-[color:var(--signal)]" : "bg-[color:var(--amber)]") : "bg-white/[0.08]"
+                            "h-4 w-1.5 rounded-full",
+                            step <= Math.round(avg) ? (avg >= 4 ? "bg-emerald-400" : avg >= 3 ? "bg-[#ff5a1f]" : "bg-amber-500") : "bg-white/[0.08]"
                           )}
                         />
                       ))}
-                      <span className="code ml-1 text-[12px] text-white">{avg.toFixed(1)}</span>
+                      <span className="code ml-1 text-xs font-bold text-white">{avg.toFixed(1)}</span>
                     </div>
                   )}
                   {hasReport ? (
@@ -256,7 +256,7 @@ export default function History() {
                   )}
                   <button
                     aria-label="Delete session"
-                    className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-white/5 hover:text-[color:var(--danger)]"
+                    className="rounded-lg p-1.5 text-zinc-500 transition-colors hover:bg-rose-500/15 hover:text-rose-300"
                     onClick={() => {
                       if (window.confirm("Delete this session, its transcript and its report? This cannot be undone.")) {
                         remove.mutate({ sessionId: session.id });

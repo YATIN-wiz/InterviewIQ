@@ -1,4 +1,4 @@
-import { AppShell } from "@/components/AppShell";
+﻿import { AppShell } from "@/components/AppShell";
 import { ErrorNote, LoadingBlock, PageHeader, SectionLabel, StatusPill } from "@/components/SignalBits";
 import { Button } from "@/components/ui/button";
 import { useRecorder, useSpeaker } from "@/hooks/useRecorder";
@@ -281,7 +281,7 @@ export default function LiveInterview() {
             <div className="mb-6 flex items-center gap-3">
               <Loader2 className="h-5 w-5 animate-spin text-[color:var(--signal)]" />
               <div>
-                <div className="text-[15px] text-white">Planning the conversation</div>
+                <div className="text-base font-semibold text-white">Planning the conversation</div>
                 <div className="font-mono text-[11px] text-muted-foreground">{PREP_STEPS[prepStep]}</div>
               </div>
             </div>
@@ -291,10 +291,10 @@ export default function LiveInterview() {
                   <span
                     className={cn(
                       "inline-block h-1.5 w-1.5 rounded-full",
-                      index < prepStep ? "bg-[color:var(--ok)]" : index === prepStep ? "bg-[color:var(--signal)]" : "bg-white/15"
+                      index < prepStep ? "bg-emerald-400" : index === prepStep ? "bg-[#ff5a1f]" : "bg-white/[0.08]"
                     )}
                   />
-                  <span className={index <= prepStep ? "text-white/80" : "text-muted-foreground"}>{step}</span>
+                  <span className={index <= prepStep ? "font-medium text-zinc-100" : "text-zinc-500"}>{step}</span>
                 </div>
               ))}
             </div>
@@ -302,13 +302,13 @@ export default function LiveInterview() {
           <div className="panel p-6">
             <SectionLabel className="mb-3">Session</SectionLabel>
             <dl className="space-y-2 text-[12.5px]">
-              <div className="flex justify-between border-b border-white/[0.05] pb-2">
-                <dt className="text-muted-foreground">Role</dt>
-                <dd className="text-white">{data.job ? `${data.job.jobTitle} · ${data.job.companyName}` : "—"}</dd>
+              <div className="flex justify-between border-b border-white/[0.07] pb-2">
+                <dt className="text-zinc-400">Role</dt>
+                <dd className="font-semibold text-white">{data.job ? `${data.job.jobTitle} · ${data.job.companyName}` : "—"}</dd>
               </div>
-              <div className="flex justify-between border-b border-white/[0.05] pb-2">
-                <dt className="text-muted-foreground">Duration</dt>
-                <dd className="code text-white">{formatClock(data.session.durationSeconds)}</dd>
+              <div className="flex justify-between border-b border-white/[0.07] pb-2">
+                <dt className="text-zinc-400">Duration</dt>
+                <dd className="code font-semibold text-white">{formatClock(data.session.durationSeconds)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Status</dt>
@@ -389,7 +389,7 @@ export default function LiveInterview() {
           <div className="space-y-5">
             <section className="panel p-6">
               <SectionLabel className="mb-2">Role context</SectionLabel>
-              <p className="text-[13.5px] leading-relaxed text-white/85">{plan?.roleSummary ?? "No role summary was produced."}</p>
+              <p className="text-sm leading-relaxed text-zinc-200">{plan?.roleSummary ?? "No role summary was produced."}</p>
               {plan?.interviewStrategy && (
                 <>
                   <SectionLabel className="mb-2 mt-5">Strategy</SectionLabel>
@@ -405,10 +405,10 @@ export default function LiveInterview() {
               </div>
               <ul className="space-y-2">
                 {competencies.map(competency => (
-                  <li key={competency.id} className="rounded-[5px] border border-white/[0.07] px-3 py-2.5">
+                  <li key={competency.id} className="rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[13px] text-white">
-                        <span className="mr-2 font-mono text-[10px] text-[color:var(--signal)]">P{competency.priority}</span>
+                      <span className="text-sm font-semibold text-white">
+                        <span className="mr-2 text-xs font-bold text-[#ff7a45]">P{competency.priority}</span>
                         {competency.name}
                       </span>
                       <StatusPill status={competency.evidenceStatus} />
@@ -424,7 +424,7 @@ export default function LiveInterview() {
             <div className="panel p-6">
               <div className="mb-3 flex items-center gap-2">
                 <Mic className="h-4 w-4 text-[color:var(--signal)]" />
-                <span className="text-[13px] text-white">Before you begin</span>
+                <span className="text-sm font-semibold text-white">Before you begin</span>
               </div>
               <ul className="space-y-2 text-[12px] leading-relaxed text-muted-foreground">
                 <li>• Allow microphone access when the browser asks.</li>
@@ -434,7 +434,7 @@ export default function LiveInterview() {
               </ul>
               {lastError && <div className="mt-4"><ErrorNote>{lastError}</ErrorNote></div>}
               <Button
-                className="mt-5 h-11 w-full gap-2 font-mono text-[11px] uppercase tracking-[0.14em]"
+                className="mt-5 h-11 w-full gap-2 rounded-full"
                 disabled={start.isPending}
                 onClick={() => start.mutate({ sessionId })}
               >
@@ -456,20 +456,20 @@ export default function LiveInterview() {
 
   return (
     <AppShell>
-      <div className="mb-5 flex flex-col gap-3 border-b border-white/5 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-5 flex flex-col gap-3 border-b border-white/10 pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">
-          <div className="label-mono mb-1 flex items-center gap-2">
+          <div className="label-mono mb-1 flex items-center gap-2 text-rose-300">
             <span className="rec-dot" /> Live interview
           </div>
-          <h1 className="truncate text-xl font-semibold text-white">
+          <h1 className="truncate text-xl font-bold text-white">
             {data.job ? `${data.job.jobTitle} · ${data.job.companyName}` : "Interview in progress"}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div
             className={cn(
-              "code rounded-[5px] border px-3 py-1.5 text-lg tabular-nums",
-              lowTime ? "border-[color:var(--danger)]/40 text-[color:var(--danger)]" : "border-white/10 text-white"
+              "code rounded-xl border bg-white/[0.04] px-3 py-1.5 text-lg font-bold tabular-nums",
+              lowTime ? "border-rose-400/35 bg-rose-500/12 text-rose-300" : "border-white/10 text-white"
             )}
             aria-label="Time remaining"
           >
@@ -525,32 +525,32 @@ export default function LiveInterview() {
                     className={cn(
                       "mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-[10px]",
                       isInterviewer
-                        ? "border-[color:var(--signal)]/30 bg-[color:var(--signal)]/10 text-[color:var(--signal)]"
-                        : "border-white/15 bg-white/[0.04] text-white/70"
+                        ? "border-[#ff5a1f]/35 bg-[#ff5a1f]/12 text-[#ff8a5c] font-bold"
+                        : "border-white/10 bg-white/[0.06] text-zinc-200 font-bold"
                     )}
                   >
                     {isInterviewer ? "IQ" : "YOU"}
                   </div>
-                  <div className={cn("max-w-[85%] rounded-[6px] border px-3.5 py-2.5", isInterviewer ? "border-white/[0.07] bg-white/[0.02]" : "border-[color:var(--signal)]/20 bg-[color:var(--signal)]/[0.05]")}>
+                  <div className={cn("max-w-[85%] rounded-2xl border px-3.5 py-2.5", isInterviewer ? "border-white/10 bg-white/[0.03]" : "border-[#ff5a1f]/30 bg-[#ff5a1f]/10")}>
                     <div className="label-mono mb-1">
                       {isInterviewer ? (turn.turnType === "clarification" ? "Clarified" : "Interviewer") : "You"}
                       {turn.answerDurationMs ? ` · ${Math.round(turn.answerDurationMs / 1000)}s` : ""}
                     </div>
-                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-white/90">{turn.text}</p>
+                    <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-100">{turn.text}</p>
                   </div>
                 </div>
               );
             })}
             {pendingAnswer && (
               <div className="flex flex-row-reverse gap-3 opacity-70">
-                <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.04] font-mono text-[10px] text-white/70">
+                <div className="mt-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-[10px] font-bold text-zinc-200">
                   YOU
                 </div>
-                <div className="max-w-[85%] rounded-[6px] border border-[color:var(--signal)]/20 bg-[color:var(--signal)]/[0.05] px-3.5 py-2.5">
+                <div className="max-w-[85%] rounded-2xl border border-[#ff5a1f]/30 bg-[#ff5a1f]/10 px-3.5 py-2.5">
                   <div className="label-mono mb-1 flex items-center gap-1.5">
-                    <Loader2 className="h-3 w-3 animate-spin" /> Assessing your answer
+                    <Loader2 className="h-3 w-3 animate-spin text-[#ff7a45]" /> Assessing your answer
                   </div>
-                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-white/90">{pendingAnswer}</p>
+                  <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-100">{pendingAnswer}</p>
                 </div>
               </div>
             )}
@@ -559,34 +559,34 @@ export default function LiveInterview() {
           <div className="panel p-5">
             {closing ? (
               <div className="flex flex-col items-start gap-3 py-3">
-                <div className="flex items-center gap-2 text-[15px] text-white">
-                  <CheckCircle2 className="h-4 w-4 text-[color:var(--ok)]" /> That is a wrap — thank you.
+                <div className="flex items-center gap-2 text-base font-bold text-white">
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" /> That is a wrap — thank you.
                 </div>
-                <p className="text-[13px] leading-relaxed text-muted-foreground">
+                <p className="text-sm leading-relaxed text-zinc-300">
                   Your answers are being scored against the rubric. The report takes a few seconds to assemble.
                 </p>
                 <Link href={`/report/${sessionId}`}>
-                  <Button className="gap-2">
+                  <Button className="gap-2 rounded-full">
                     Open report <ArrowRight className="h-3.5 w-3.5" />
                   </Button>
                 </Link>
               </div>
             ) : paused ? (
               <div className="flex flex-col items-start gap-3 py-2">
-                <div className="text-[15px] text-white">Interview paused</div>
-                <p className="text-[13px] text-muted-foreground">The clock is stopped. Resume when you are ready.</p>
-                <Button onClick={() => setPause.mutate({ sessionId, paused: false })} disabled={setPause.isPending} className="gap-2">
+                <div className="text-base font-bold text-white">Interview paused</div>
+                <p className="text-sm text-zinc-400">The clock is stopped. Resume when you are ready.</p>
+                <Button onClick={() => setPause.mutate({ sessionId, paused: false })} disabled={setPause.isPending} className="gap-2 rounded-full">
                   {setPause.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />} Resume interview
                 </Button>
               </div>
             ) : recorder.recording ? (
               <div>
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-[13px] text-white">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-white">
                     <span className="rec-dot" /> Listening…
-                    <span className="code text-muted-foreground">{formatClock(recorder.seconds)}</span>
+                    <span className="code text-zinc-400">{formatClock(recorder.seconds)}</span>
                   </div>
-                  <Button variant="secondary" size="sm" className="gap-1.5" onClick={finishRecording}>
+                  <Button variant="secondary" size="sm" className="gap-1.5 rounded-full" onClick={finishRecording}>
                     <Square className="h-3.5 w-3.5" /> Stop & transcribe
                   </Button>
                 </div>
@@ -597,20 +597,20 @@ export default function LiveInterview() {
                     return (
                       <span
                         key={index}
-                        className="flex-1 rounded-full bg-[color:var(--signal)]/70 transition-[height] duration-100"
+                        className="flex-1 rounded-full bg-[#ff5a1f]/75 transition-[height] duration-100"
                         style={{ height: `${Math.max(8, Math.min(100, height))}%` }}
                       />
                     );
                   })}
                 </div>
-                <p className="mt-2 text-[11.5px] text-muted-foreground">
+                <p className="mt-2 text-xs text-zinc-400">
                   It stops automatically after about two seconds of silence. Speak naturally.
                 </p>
                 {recorder.error && <div className="mt-2"><ErrorNote>{recorder.error}</ErrorNote></div>}
               </div>
             ) : transcribing ? (
-              <div className="flex items-center gap-2 py-6 text-sm text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin text-[color:var(--signal)]" /> Transcribing your answer…
+              <div className="flex items-center gap-2 py-6 text-sm text-zinc-400">
+                <Loader2 className="h-4 w-4 animate-spin text-[#ff7a45]" /> Transcribing your answer…
               </div>
             ) : (
               <div>
@@ -618,7 +618,7 @@ export default function LiveInterview() {
                   <SectionLabel>{draft ? "Review and send" : "Your answer"}</SectionLabel>
                   {!draft && (
                     <button
-                      className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground hover:text-white"
+                      className="text-xs font-semibold text-[#ff7a45] hover:underline"
                       onClick={() => setTextMode(value => !value)}
                     >
                       {textMode ? "Use microphone" : "Type instead"}
@@ -633,7 +633,7 @@ export default function LiveInterview() {
                   }}
                   rows={4}
                   placeholder={textMode ? "Type your answer as you would say it…" : "Press Answer, then speak. Your words appear here for review."}
-                  className="w-full resize-none rounded-[5px] border border-white/10 bg-black/30 px-3 py-2.5 text-[13px] leading-relaxed text-white outline-none placeholder:text-white/25 focus:border-[color:var(--signal)]/40"
+                  className="w-full resize-none rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-sm leading-relaxed text-white outline-none placeholder:text-zinc-500 focus:border-orange-500 focus:bg-white/[0.04]"
                 />
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap gap-1.5">
@@ -679,33 +679,33 @@ export default function LiveInterview() {
         <div className="space-y-4">
           <div className="panel p-5">
             <SectionLabel className="mb-2">Current question</SectionLabel>
-            <p className="text-[13px] leading-relaxed text-white/85">{currentQuestion || "—"}</p>
-            <div className="mt-3 flex gap-1.5">
+            <p className="text-sm leading-relaxed text-zinc-100">{currentQuestion || "—"}</p>
+            <div className="mt-3 flex items-center gap-2">
               <StatusPill status="live" />
-              <span className="font-mono text-[10px] text-muted-foreground">{answeredCount} answers</span>
+              <span className="text-xs text-zinc-400">{answeredCount} answers</span>
             </div>
           </div>
 
           <div className="panel p-5">
             <div className="mb-2 flex items-center justify-between">
               <SectionLabel>Coverage</SectionLabel>
-              <span className="code text-[11px] text-muted-foreground">
+              <span className="code text-xs font-semibold text-zinc-400">
                 {coveredCount}/{totalObjectives}
               </span>
             </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
               <div
-                className="h-full rounded-full bg-[color:var(--signal)] transition-all duration-700"
+                className="h-full rounded-full bg-[#ff5a1f] transition-all duration-700"
                 style={{ width: `${totalObjectives ? (coveredCount / totalObjectives) * 100 : 0}%` }}
               />
             </div>
             <ul className="mt-3 space-y-1.5">
               {(plan?.competencies ?? []).slice(0, 7).map(competency => (
-                <li key={competency.id} className="flex items-center justify-between gap-2 text-[11.5px]">
-                  <span className={competency.covered ? "text-white/80" : "text-muted-foreground"}>
+                <li key={competency.id} className="flex items-center justify-between gap-2 text-xs">
+                  <span className={competency.covered ? "font-medium text-white" : "text-zinc-400"}>
                     {competency.covered ? "●" : "○"} {competency.name}
                   </span>
-                  <span className="font-mono text-[10px] text-muted-foreground">
+                  <span className="code text-[11px] text-zinc-500">
                     {competency.askedCount}/{competency.targetQuestions}
                   </span>
                 </li>
@@ -715,8 +715,8 @@ export default function LiveInterview() {
 
           <div className="panel p-5">
             <SectionLabel className="mb-2">Delivery tip</SectionLabel>
-            <p className="text-[12px] leading-relaxed text-muted-foreground">
-              Structure answers as <span className="text-white/80">situation → action → result</span>, quantify outcomes, and name the
+            <p className="text-xs leading-relaxed text-zinc-300">
+              Structure answers as <span className="font-semibold text-white">situation → action → result</span>, quantify outcomes, and name the
               trade-off you chose. Specifics give the assessor evidence to cite.
             </p>
             <Link href="/history" className="mt-3 inline-flex items-center gap-1 text-[11px] text-[color:var(--signal)]">

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callJson, MODELS } from "./services/ai";
+import { callJson, clearGeminiCooldowns, MODELS } from "./services/ai";
 import { transcribeAnswer } from "./services/speech";
 
 afterEach(() => {
+  clearGeminiCooldowns();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
@@ -209,5 +210,75 @@ describe("Gemini API integration", () => {
       mimeType: "audio/webm",
       data: Buffer.from("fake-audio-bytes").toString("base64"),
     });
+  });
+
+  it("fails over to fallback Gemini models when primary model returns 503", async () => {
+    vi.stubEnv("MANUS_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_MODEL", "gemini-4-hydrogen");
+    vi.stubEnv("GEMINI_FAST_MODEL", "gemini-3.5-flash-lite");
+
+    const origSetTimeout = globalThis.setTimeout;
+    vi.stubGlobal(
+      "setTimeout",
+      ((fn: (...args: unknown[]) => void) => origSetTimeout(fn, 0)) as typeof setTimeout
+    );
+
+    const request = vi
+      .fn()
+      // primary model returns 503 twice
+      .mockResolvedValueOnce(new Response("high demand", { status: 503 }))
+      .mockResolvedValueOnce(new Response("high demand", { status: 503 }))
+      // fallback model gemini-3.5-flash-lite succeeds
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            candidates: [{ content: { parts: [{ text: JSON.stringify({ ok: true }) }] } }],
+          })
+        )
+      );
+    vi.stubGlobal("fetch", request);
+
+    const result = await callJson<{ ok: boolean }>({
+      model: MODELS.main,
+      system: "Return JSON",
+      user: "Ping",
+      schemaName: "ping",
+      schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+    });
+
+    expect(result).toEqual({ ok: true });
+    expect(request).toHaveBeenCalledTimes(3);
+    expect(String(request.mock.calls[0][0])).toContain("/models/gemini-4-hydrogen:generateContent");
+    expect(String(request.mock.calls[2][0])).toContain("/models/gemini-3.5-flash-lite:generateContent");
+  });
+
+  it("preserves the readable Gemini error message when all models fail with 503", async () => {
+    vi.stubEnv("MANUS_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "test-gemini-key");
+    vi.stubEnv("GEMINI_MODEL", "gemini-4-hydrogen");
+    vi.stubEnv("GEMINI_FAST_MODEL", "gemini-3.5-flash-lite");
+
+    const origSetTimeout = globalThis.setTimeout;
+    vi.stubGlobal(
+      "setTimeout",
+      ((fn: (...args: unknown[]) => void) => origSetTimeout(fn, 0)) as typeof setTimeout
+    );
+
+    const errJson = JSON.stringify({
+      error: { code: 503, message: "This model is currently experiencing high demand.", status: "UNAVAILABLE" },
+    });
+    const request = vi.fn().mockImplementation(async () => new Response(errJson, { status: 503 }));
+    vi.stubGlobal("fetch", request);
+
+    await expect(
+      callJson({
+        model: MODELS.main,
+        system: "Return JSON",
+        user: "Ping",
+        schemaName: "ping",
+        schema: { type: "object", properties: { ok: { type: "boolean" } }, required: ["ok"] },
+      })
+    ).rejects.toThrow("Gemini API request failed (503): UNAVAILABLE: This model is currently experiencing high demand.");
   });
 });
