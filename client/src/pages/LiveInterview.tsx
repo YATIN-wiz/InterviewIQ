@@ -78,6 +78,7 @@ export default function LiveInterview() {
   const [paused, setPaused] = useState(false);
   const [draft, setDraft] = useState("");
   const [confidence, setConfidence] = useState<number | null>(null);
+  const [sttModel, setSttModel] = useState<string | null>(null);
   const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
   const [textMode, setTextMode] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -128,6 +129,7 @@ export default function LiveInterview() {
     onSuccess: result => {
       setDraft(result.text);
       setConfidence(result.confidence ?? null);
+      setSttModel(result.sttModel ?? null);
       setTranscribing(false);
       if (!result.text.trim()) {
         toast.message("We could not hear anything", { description: "Try again, or type your answer." });
@@ -146,6 +148,7 @@ export default function LiveInterview() {
       setPendingAnswer(null);
       setDraft("");
       setConfidence(null);
+      setSttModel(null);
       setRemaining(result.remainingSeconds);
       setLastError(null);
       if (result.sessionStatus === "completed" || result.wrapUp) setClosing(true);
@@ -206,6 +209,7 @@ export default function LiveInterview() {
     setLastError(null);
     setDraft("");
     setConfidence(null);
+    setSttModel(null);
     try {
       await recorder.start();
     } catch {
@@ -239,7 +243,7 @@ export default function LiveInterview() {
       answerText: text,
       answerDurationMs: recorder.seconds > 0 ? recorder.seconds * 1000 : undefined,
       transcriptionConfidence: confidence ?? undefined,
-      sttModel: confidence != null ? "whisper-1" : undefined,
+      sttModel: sttModel ?? undefined,
     });
   };
 

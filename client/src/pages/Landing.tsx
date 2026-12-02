@@ -1,5 +1,3 @@
-import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { Button } from "@/components/ui/button";
 import { Waveform } from "@/components/SignalBits";
 import { ArrowRight, AudioLines, FileSearch, Gauge, ShieldCheck } from "lucide-react";
@@ -27,9 +25,6 @@ const STEPS = [
 ];
 
 export default function Landing() {
-  const { user, loading } = useAuth();
-  const primaryHref = user ? "/dashboard" : "#start";
-
   return (
     <div className="min-h-screen">
       <header className="border-b border-white/[0.06]">
@@ -51,22 +46,11 @@ export default function Landing() {
             <a href="#evidence" className="hidden text-[13px] text-muted-foreground hover:text-white sm:block">
               Evidence
             </a>
-            {user ? (
-              <Link href="/dashboard">
-                <Button size="sm" className="font-mono text-[11px] uppercase tracking-[0.12em]">
-                  Open console
-                </Button>
-              </Link>
-            ) : (
-              <Button
-                size="sm"
-                className="font-mono text-[11px] uppercase tracking-[0.12em]"
-                onClick={() => startLogin()}
-                disabled={loading}
-              >
-                Sign in
+            <Link href="/dashboard">
+              <Button size="sm" className="font-mono text-[11px] uppercase tracking-[0.12em]">
+                Open console
               </Button>
-            )}
+            </Link>
           </nav>
         </div>
       </header>
@@ -88,22 +72,11 @@ export default function Landing() {
               actually say. No random question banks. No script. No vanity score.
             </p>
             <div className="mt-8 flex flex-wrap items-center gap-3">
-              {user ? (
-                <Link href="/dashboard">
-                  <Button className="h-11 gap-2 px-5 font-mono text-[11px] uppercase tracking-[0.14em]">
-                    Open console <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </Link>
-              ) : (
-                <Button
-                  id="start"
-                  className="h-11 gap-2 px-5 font-mono text-[11px] uppercase tracking-[0.14em]"
-                  onClick={() => startLogin()}
-                  disabled={loading}
-                >
+              <Link href="/dashboard">
+                <Button id="start" className="h-11 gap-2 px-5 font-mono text-[11px] uppercase tracking-[0.14em]">
                   Start a practice interview <ArrowRight className="h-3.5 w-3.5" />
                 </Button>
-              )}
+              </Link>
               <a href="#how" className="text-[13px] text-muted-foreground underline-offset-4 hover:text-white hover:underline">
                 See how a session runs
               </a>

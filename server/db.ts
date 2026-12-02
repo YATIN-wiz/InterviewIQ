@@ -133,4 +133,33 @@ export async function getUserByOpenId(openId: string) {
   return result.length > 0 ? result[0] : undefined;
 }
 
+export const GUEST_OPEN_ID = "guest-candidate";
+
+/**
+ * Resolve the shared local/guest user when no OAuth session is present so the
+ * app can be used without signing in.
+ */
+export async function getOrCreateGuestUser() {
+  const db = await getDb();
+  if (!db) return null;
+
+  try {
+    let user = await getUserByOpenId(GUEST_OPEN_ID);
+    if (!user) {
+      await upsertUser({
+        openId: GUEST_OPEN_ID,
+        name: process.env.DEV_USER_NAME || "Guest Candidate",
+        email: process.env.DEV_USER_EMAIL || "guest@local.interviewiq",
+        loginMethod: "guest",
+        lastSignedIn: new Date(),
+      });
+      user = await getUserByOpenId(GUEST_OPEN_ID);
+    }
+    return user ?? null;
+  } catch (error) {
+    console.warn("[Auth] Failed to resolve guest user:", error);
+    return null;
+  }
+}
+
 // TODO: add feature queries here as your schema grows.

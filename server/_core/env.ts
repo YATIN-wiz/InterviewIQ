@@ -9,4 +9,8 @@ export const ENV = {
   get isProduction() { return process.env.NODE_ENV === "production"; },
   get forgeApiUrl() { return process.env.MANUS_API_URL ?? ""; },
   get forgeApiKey() { return process.env.MANUS_API_KEY ?? ""; },
+  get geminiApiKey() { return process.env.GEMINI_API_KEY ?? ""; },
+  get geminiApiBase() { return process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta"; },
+  get geminiModel() { return process.env.GEMINI_MODEL || "gemini-4-hydrogen"; },
+  get geminiFastModel() { return process.env.GEMINI_FAST_MODEL || "gemini-3.5-flash-lite"; },
 };

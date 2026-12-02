@@ -164,15 +164,15 @@ export default function Settings() {
             <dl className="space-y-2 text-[12.5px]">
               <div className="flex justify-between gap-3 border-b border-white/[0.05] pb-2">
                 <dt className="text-muted-foreground">Name</dt>
-                <dd className="text-white">{user?.name ?? "—"}</dd>
+                <dd className="text-white">{user?.name ?? "Guest Candidate"}</dd>
               </div>
               <div className="flex justify-between gap-3 border-b border-white/[0.05] pb-2">
                 <dt className="text-muted-foreground">Email</dt>
                 <dd className="truncate text-white">{user?.email ?? "—"}</dd>
               </div>
               <div className="flex justify-between gap-3">
-                <dt className="text-muted-foreground">Sign-in</dt>
-                <dd className="text-white">Manus account</dd>
+                <dt className="text-muted-foreground">Access</dt>
+                <dd className="text-white">Guest session (no sign-in)</dd>
               </div>
             </dl>
           </div>

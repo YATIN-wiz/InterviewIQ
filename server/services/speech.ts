@@ -5,6 +5,7 @@ export type TranscriptionResult = {
   confidence: number | null;
   language: string | null;
   duration: number | null;
+  sttModel: string;
 };
 
 const MAX_BYTES = 16 * 1024 * 1024;
@@ -23,32 +24,43 @@ function extensionFor(mimeType: string): string {
 }
 
 /**
- * Transcribe a recorded answer with the platform speech service (whisper-1,
- * which reports segment confidence). The key stays on the server.
+ * Transcribe a recorded answer with the platform speech service when
+ * configured, or directly via the Gemini API. The key stays on the server.
  */
 export async function transcribeAnswer(
   buffer: Buffer,
   mimeType: string,
   prompt?: string
 ): Promise<TranscriptionResult> {
-  if (!ENV.forgeApiUrl || !ENV.forgeApiKey) {
-    throw new Error("Speech transcription is not configured for this project.");
-  }
   if (buffer.length === 0) throw new Error("The recording was empty.");
   if (buffer.length > MAX_BYTES) {
     throw new Error("That recording is too long. Keep answers under about 4 minutes.");
   }
 
-  const form = new FormData();
   const type = mimeType.split(";")[0] || "audio/webm";
+  const instruction =
+    prompt?.slice(0, 600) ||
+    "Transcribe the candidate's spoken interview answer in English. Keep technical terms, product names and acronyms accurate.";
+
+  if (ENV.forgeApiUrl && ENV.forgeApiKey) {
+    return transcribeWithForge(buffer, type, instruction);
+  }
+  if (ENV.geminiApiKey) {
+    return transcribeWithGemini(buffer, type, instruction);
+  }
+  throw new Error("Speech transcription is not configured for this project. Set GEMINI_API_KEY.");
+}
+
+async function transcribeWithForge(
+  buffer: Buffer,
+  type: string,
+  instruction: string
+): Promise<TranscriptionResult> {
+  const form = new FormData();
   form.append("file", new Blob([new Uint8Array(buffer)], { type }), `answer.${extensionFor(type)}`);
   form.append("model", "whisper-1");
   form.append("response_format", "verbose_json");
-  form.append(
-    "prompt",
-    prompt?.slice(0, 600) ||
-      "Transcribe the candidate's spoken interview answer in English. Keep technical terms, product names and acronyms accurate."
-  );
+  form.append("prompt", instruction);
 
   const base = ENV.forgeApiUrl.endsWith("/") ? ENV.forgeApiUrl : `${ENV.forgeApiUrl}/`;
   const url = new URL("v1/audio/transcriptions", base).toString();
@@ -87,5 +99,87 @@ export async function transcribeAnswer(
     confidence,
     language: data.language ?? null,
     duration: data.duration ?? null,
+    sttModel: "whisper-1",
+  };
+}
+
+async function transcribeWithGemini(
+  buffer: Buffer,
+  type: string,
+  instruction: string
+): Promise<TranscriptionResult> {
+  const base = ENV.geminiApiBase.replace(/\/+$/, "");
+  const model = process.env.GEMINI_STT_MODEL || ENV.geminiFastModel;
+  const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
+
+  const response = await fetch(url, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": ENV.geminiApiKey,
+    },
+    body: JSON.stringify({
+      systemInstruction: {
+        parts: [
+          {
+            text: `${instruction} Return only valid JSON with keys "text" (verbatim transcript, or empty string if silent) and "language" (ISO code or null). Do not summarize, paraphrase, or answer the interview question.`,
+          },
+        ],
+      },
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: "Transcribe this audio recording verbatim." },
+            { inlineData: { mimeType: type, data: buffer.toString("base64") } },
+          ],
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        responseJsonSchema: {
+          type: "object",
+          properties: {
+            text: { type: "string" },
+            language: { type: ["string", "null"] },
+          },
+          required: ["text", "language"],
+          additionalProperties: false,
+        },
+      },
+    }),
+    signal: AbortSignal.timeout(120_000),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    throw new Error(`Gemini transcription failed (${response.status}). ${detail.slice(0, 200)}`);
+  }
+
+  const json = (await response.json()) as {
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }>;
+  };
+  const raw = (json.candidates?.[0]?.content?.parts ?? [])
+    .filter(p => !p.thought && typeof p.text === "string")
+    .map(p => p.text)
+    .join("")
+    .trim();
+
+  let parsed: { text?: string; language?: string | null } = {};
+  try {
+    parsed = JSON.parse(raw) as { text?: string; language?: string | null };
+  } catch {
+    parsed = { text: raw, language: null };
+  }
+
+  const text = (parsed.text ?? "").trim();
+  if (!text) throw new Error("No speech was detected in that recording. Try again or type your answer.");
+
+  return {
+    text,
+    confidence: null,
+    language: parsed.language ?? null,
+    duration: null,
+    sttModel: model,
   };
 }

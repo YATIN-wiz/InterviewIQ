@@ -1,12 +1,10 @@
 import { useAuth } from "@/_core/hooks/useAuth";
-import { startLogin } from "@/const";
 import { cn } from "@/lib/utils";
 import {
   BriefcaseBusiness,
   FolderGit2,
   History,
   LayoutDashboard,
-  LogOut,
   Mic,
   Settings,
   UserRound,
@@ -14,8 +12,6 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { Button } from "./ui/button";
-import { LoadingBlock, Waveform } from "./SignalBits";
 
 const NAV = [
   { path: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -46,39 +42,8 @@ function Brand() {
 }
 
 export function AppShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-  const { user, loading, logout } = useAuth();
+  const { user } = useAuth();
   const [location] = useLocation();
-
-  if (loading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center">
-        <div className="w-64">
-          <Waveform bars={24} className="mb-4 justify-center" />
-          <LoadingBlock label="Connecting" />
-        </div>
-      </div>
-    );
-  }
-
-  if (!user) {
-    return (
-      <div className="flex min-h-screen items-center justify-center px-6">
-        <div className="panel corner-ticks w-full max-w-md p-8">
-          <Brand />
-          <h1 className="mt-8 text-xl font-semibold text-white">Sign in to run an interview</h1>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-            Your profile, resumes, transcripts and reports are private to your account. Sign in to continue where you left off.
-          </p>
-          <Button className="mt-6 w-full font-mono text-xs uppercase tracking-[0.14em]" onClick={() => startLogin()}>
-            Continue with Manus
-          </Button>
-          <Link href="/" className="mt-4 block text-center text-xs text-muted-foreground hover:text-white">
-            Back to overview
-          </Link>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen lg:flex">
@@ -86,13 +51,6 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
       <aside className="sticky top-0 z-30 border-b border-white/[0.06] bg-[color:var(--surface-0)]/90 backdrop-blur lg:h-screen lg:w-[236px] lg:shrink-0 lg:border-b-0 lg:border-r">
         <div className="flex items-center justify-between px-4 py-4 lg:block lg:px-5 lg:py-6">
           <Brand />
-          <button
-            className="rounded-md p-2 text-muted-foreground hover:bg-white/5 hover:text-white lg:hidden"
-            onClick={() => logout()}
-            aria-label="Log out"
-          >
-            <LogOut className="h-4 w-4" />
-          </button>
         </div>
 
         <div className="hidden px-5 lg:block">
@@ -145,13 +103,7 @@ export function AppShell({ children, wide = false }: { children: ReactNode; wide
         <div className="mt-auto hidden px-5 py-5 lg:absolute lg:bottom-0 lg:block lg:w-full">
           <div className="border-t border-white/[0.06] pt-4">
             <div className="label-mono mb-1 !text-[9px]">Candidate</div>
-            <div className="truncate text-[13px] text-white">{user.name || "Signed in"}</div>
-            <button
-              onClick={() => logout()}
-              className="mt-3 flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground transition-colors hover:text-white"
-            >
-              <LogOut className="h-3 w-3" /> Sign out
-            </button>
+            <div className="truncate text-[13px] text-white">{user?.name || "Guest Candidate"}</div>
           </div>
         </div>
       </aside>

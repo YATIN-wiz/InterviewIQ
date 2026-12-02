@@ -3,6 +3,7 @@ import { TRPCError } from "@trpc/server";
 import { createHash, randomUUID } from "crypto";
 import { z } from "zod";
 import { getSessionCookieOptions } from "./_core/cookies";
+import { ENV } from "./_core/env";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
 import { storagePutPrivate } from "./storage";
@@ -10,6 +11,7 @@ import * as q from "./queries";
 import { extractResumeFacts, extractResumeText, PARSER_VERSION } from "./services/resume";
 import { parseJobDescription, JD_PARSER_VERSION, matchCandidateEvidence } from "./services/job";
 import { analyzeGithubRepo, analyzePortfolioPage, ANALYZER_VERSION, assertSafeUrl, parseGithubUrl } from "./services/sources";
+import { MODELS } from "./services/ai";
 import { transcribeAnswer } from "./services/speech";
 import {
   DIMENSIONS,
@@ -147,12 +149,17 @@ export const appRouter = router({
         const id = randomUUID();
         let objectKey = "";
         try {
-          const stored = await storagePutPrivate(
-            `resumes/${profile.id}/${id}.${/pdf/i.test(input.mimeType) ? "pdf" : "docx"}`,
-            buffer,
-            input.mimeType
-          );
-          objectKey = stored.key;
+          const ext = /pdf/i.test(input.mimeType) ? "pdf" : "docx";
+          if (ENV.forgeApiUrl && ENV.forgeApiKey) {
+            const stored = await storagePutPrivate(
+              `resumes/${profile.id}/${id}.${ext}`,
+              buffer,
+              input.mimeType
+            );
+            objectKey = stored.key;
+          } else {
+            objectKey = `local/resumes/${profile.id}/${id}.${ext}`;
+          }
         } catch (error) {
           internal(error);
         }
@@ -694,7 +701,7 @@ export const appRouter = router({
           focusAreas: input.focusAreas ?? [],
           status: "draft",
           remainingTimeSeconds: input.durationSeconds,
-          modelVersion: "gpt-5.5",
+          modelVersion: MODELS.main,
         });
 
         // Build the blueprint in the background so the request returns at once;
@@ -761,8 +768,7 @@ export const appRouter = router({
         if (!session) bad("Interview not found.");
         const buffer = Buffer.from(input.audioBase64, "base64");
         try {
-          const result = await transcribeAnswer(buffer, input.mimeType);
-          return { ...result, sttModel: "whisper-1" };
+          return await transcribeAnswer(buffer, input.mimeType);
         } catch (error) {
           internal(error);
         }

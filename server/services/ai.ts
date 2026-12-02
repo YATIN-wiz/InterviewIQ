@@ -1,13 +1,18 @@
+import { ENV } from "../_core/env";
 import { invokeLLM } from "../_core/llm";
 
 /**
- * Model routing. Named explicitly because structured output via the platform
- * route is only reliable with an explicit model id.
+ * Model routing. Named explicitly because structured output is most reliable
+ * with an explicit model id.
  */
 export const MODELS = {
-  main: "gpt-5.5",
-  fast: "gpt-5-mini",
-} as const;
+  get main() {
+    return ENV.geminiModel;
+  },
+  get fast() {
+    return ENV.geminiFastModel;
+  },
+};
 
 export type AiCallOptions = {
   model?: string;
@@ -64,6 +69,7 @@ export async function callJson<T>(opts: AiCallOptions): Promise<T> {
     model,
     messages,
     maxTokens: opts.maxTokens ?? 4000,
+    ...(typeof opts.temperature === "number" ? { temperature: opts.temperature } : {}),
     ...(opts.reasoning ? { reasoning: opts.reasoning } : {}),
   };
   const formats = [
@@ -71,8 +77,8 @@ export async function callJson<T>(opts: AiCallOptions): Promise<T> {
       type: "json_schema" as const,
       json_schema: { name: opts.schemaName, strict: true, schema: opts.schema },
     },
-    undefined,
     { type: "json_object" as const },
+    undefined,
   ];
 
   for (const [index, responseFormat] of formats.entries()) {
@@ -92,25 +98,25 @@ export async function callJson<T>(opts: AiCallOptions): Promise<T> {
 
 /**
  * Provider-independence (AI Interviewer Design §2): the model is replaceable.
- * When the primary platform route reports an exhausted quota or a hard rate
- * limit, the same request is retried once against the configured
- * OpenAI-compatible endpoint, if one is available.
+ * Uses the Google Gemini API directly when MANUS_API_KEY is unset, and also
+ * serves as the fallback when the primary platform route hits quota/rate limits.
  */
-type ChatBody = Parameters<typeof invokeLLM>[0];
+type ChatBody = Parameters<typeof invokeLLM>[0] & { temperature?: number };
 
 async function chat(body: ChatBody): Promise<string> {
-  // Self-hosted/local runs have no platform key: go straight to the
-  // configured OpenAI-compatible endpoint.
-  if (!process.env.MANUS_API_KEY) {
-    const direct = await fallbackChat(body);
-    if (direct == null) throw new Error("No LLM provider is configured. Set MANUS_API_KEY or OPENAI_API_BASE/OPENAI_API_KEY.");
+  // Self-hosted/local runs have no platform key: go straight to Gemini API.
+  if (!ENV.forgeApiKey) {
+    const direct = await geminiChat(body);
+    if (direct == null) {
+      throw new Error("No LLM provider is configured. Set GEMINI_API_KEY (or MANUS_API_KEY).");
+    }
     return direct;
   }
   try {
     return readContent(await invokeLLM(body));
   } catch (error) {
     if (!isCapacityError(error)) throw error;
-    const fallback = await fallbackChat(body);
+    const fallback = await geminiChat(body);
     if (fallback == null) throw error;
     return fallback;
   }
@@ -121,50 +127,141 @@ function isCapacityError(error: unknown): boolean {
   return /usage exhausted|quota|insufficient|\b(402|412|429)\b/i.test(message);
 }
 
-async function fallbackChat(body: ChatBody): Promise<string | null> {
-  const base = process.env.OPENAI_API_BASE;
-  const key = process.env.OPENAI_API_KEY;
-  if (!base || !key) return null;
-  const url = `${base.replace(/\/$/, "")}/chat/completions`;
-  const model = process.env.AI_FALLBACK_MODEL || "gpt-6-luna";
-  // The fallback route rejects a json_object request whose output is prose, so
-  // the JSON contract is restated in the system message for this provider only.
-  const messages = body.messages.map((message, index) => {
-    if (index !== 0 || message.role !== "system") return message;
-    const content = typeof message.content === "string" ? message.content : "";
-    return { ...message, content: `${content}\nRespond with a single valid JSON object only, with no prose or code fences.` };
-  });
-  const attempt = async (responseFormat?: unknown) => {
-    const response = await fetch(url, {
+type ThinkingEffort = "minimal" | "low" | "medium" | "high";
+
+function buildThinkingConfig(model: string, reasoning?: Record<string, unknown>) {
+  const effort = reasoning?.effort as ThinkingEffort | undefined;
+  if (!effort) return undefined;
+  if (/^gemini-2\./i.test(model)) {
+    const budgets: Record<ThinkingEffort, number> = {
+      minimal: 0,
+      low: 1024,
+      medium: 4096,
+      high: 8192,
+    };
+    return { thinkingBudget: budgets[effort] };
+  }
+  return { thinkingLevel: effort };
+}
+
+function extractMessageText(content: ChatBody["messages"][number]["content"]): string {
+  if (typeof content === "string") return content;
+  if (Array.isArray(content)) {
+    return content
+      .map(part => (typeof part === "string" ? part : part.type === "text" ? part.text : ""))
+      .filter(Boolean)
+      .join("\n");
+  }
+  return content.type === "text" ? content.text : "";
+}
+
+async function geminiChat(body: ChatBody): Promise<string | null> {
+  const key = ENV.geminiApiKey;
+  if (!key) return null;
+
+  const base = ENV.geminiApiBase.replace(/\/+$/, "");
+  const model = body.model || ENV.geminiModel;
+  const url = `${base}/models/${encodeURIComponent(model)}:generateContent`;
+
+  const systemParts = body.messages
+    .filter(m => m.role === "system")
+    .map(m => extractMessageText(m.content))
+    .filter(Boolean);
+  if (body.responseFormat?.type !== "json_schema") {
+    systemParts.push("Respond with a single valid JSON object only, with no prose or code fences.");
+  }
+
+  const contents = body.messages
+    .filter(m => m.role !== "system")
+    .map(m => ({
+      role: m.role === "assistant" ? "model" : "user",
+      parts: [{ text: extractMessageText(m.content) }],
+    }));
+
+  const runRequest = async (includeThinking: boolean): Promise<Response> => {
+    const generationConfig: Record<string, unknown> = {
+      maxOutputTokens: body.maxTokens ?? 4000,
+    };
+    if (typeof body.temperature === "number") {
+      generationConfig.temperature = body.temperature;
+    }
+    if (body.responseFormat?.type === "json_schema") {
+      generationConfig.responseMimeType = "application/json";
+      generationConfig.responseJsonSchema = body.responseFormat.json_schema.schema;
+    } else if (body.responseFormat?.type === "json_object") {
+      generationConfig.responseMimeType = "application/json";
+    }
+    if (includeThinking) {
+      const thinkingConfig = buildThinkingConfig(model, body.reasoning);
+      if (thinkingConfig) generationConfig.thinkingConfig = thinkingConfig;
+    }
+
+    const payload: Record<string, unknown> = {
+      contents,
+      generationConfig,
+    };
+    if (systemParts.length > 0) {
+      payload.systemInstruction = {
+        parts: [{ text: systemParts.join("\n") }],
+      };
+    }
+
+    return fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
-        messages,
-        max_tokens: body.maxTokens ?? 4000,
-        ...(responseFormat ? { response_format: responseFormat } : {}),
-      }),
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": key,
+      },
+      body: JSON.stringify(payload),
       signal: AbortSignal.timeout(180_000),
     });
-    if (!response.ok) return { ok: false as const, status: response.status };
-    const json = (await response.json()) as {
-      choices?: Array<{ message?: { content?: unknown } }>;
-      error?: unknown;
-    };
-    if (json.error) return { ok: false as const, status: 502 };
-    const content = json.choices?.[0]?.message?.content;
-    return { ok: true as const, content: typeof content === "string" ? content : "" };
   };
-  try {
-    console.warn("[ai] primary route unavailable; retrying on the fallback provider");
-    // Keep the same structured-output contract, then relax progressively.
-    let result = body.responseFormat ? await attempt(body.responseFormat) : await attempt(undefined);
-    if (!result.ok) result = await attempt({ type: "json_object" });
-    if (!result.ok) result = await attempt(undefined);
-    return result.ok ? result.content : null;
-  } catch {
-    return null;
+
+  let response: Response | null = null;
+  let includeThinking = Boolean(body.reasoning);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    response = await runRequest(includeThinking);
+    if (response.ok) break;
+    if (response.status === 400 && includeThinking) {
+      // Some custom or older Gemini models reject thinkingConfig; retry without it.
+      await response.body?.cancel().catch(() => undefined);
+      includeThinking = false;
+      continue;
+    }
+    if (response.status === 429 || response.status >= 500) {
+      await response.body?.cancel().catch(() => undefined);
+      await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+      continue;
+    }
+    break;
   }
+
+  if (!response) return null;
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => "");
+    if (response.status === 400 && body.responseFormat?.type === "json_schema") {
+      console.warn(`[ai] Gemini rejected json_schema (${detail.slice(0, 200)}); falling back to relaxed format`);
+      return "";
+    }
+    throw new Error(`Gemini API request failed (${response.status}): ${detail.slice(0, 300)}`);
+  }
+
+  const json = (await response.json()) as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    }>;
+    error?: { code?: number; message?: string };
+  };
+  if (json.error) {
+    throw new Error(`Gemini API error: ${json.error.message || "Unknown error"}`);
+  }
+
+  const parts = json.candidates?.[0]?.content?.parts ?? [];
+  return parts
+    .filter(part => !part.thought && typeof part.text === "string")
+    .map(part => part.text)
+    .join("");
 }
 
 function tryParse<T>(text: string): T | null {

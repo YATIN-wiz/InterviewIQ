@@ -27,7 +27,7 @@ The implementation follows the modular-monolith architecture, mapped onto the Ma
 | Conversational decision service | Schema-constrained LLM calls (`server/services/ai.ts`) returning typed assessment + next action |
 | Candidate context service | `server/services/resume.ts`, `server/services/sources.ts` |
 | Job context service | `server/services/job.ts` |
-| Voice pipeline | Browser microphone capture → platform speech-to-text (`whisper-1`) → decision → browser speech synthesis |
+| Voice pipeline | Browser microphone capture → Gemini / platform speech-to-text → decision → browser speech synthesis |
 | Object storage | Private resume storage with signed access |
 
 Interview state is persisted in the database at every transition; the LLM conversation window is never the source of truth. Context snapshots are immutable once an interview is prepared, so past interviews stay reproducible.
@@ -51,8 +51,8 @@ There is deliberately no single opaque "employability score". Each dimension is 
 
 ## Run it locally
 
-**Requirements:** Node.js 20+, pnpm 10 (`corepack enable`), Docker (or any MySQL 8 / MySQL-compatible server), and an
-OpenAI-compatible LLM key.
+**Requirements:** Node.js 20+, pnpm 10 (`corepack enable`), Docker (or any MySQL 8 / MySQL-compatible server), and a
+Google Gemini API key.
 
 ```bash
 # 1. Clone and install
@@ -66,8 +66,9 @@ docker compose -f docker-compose.dev.yml up -d
 # 3. Configure
 cp .env.example .env
 #   MANUS_JWT_SECRET=$(openssl rand -hex 32)
-#   OPENAI_API_KEY=...            (any OpenAI-compatible provider)
-#   AI_FALLBACK_MODEL=...         (a model id on that provider that emits JSON)
+#   GEMINI_API_KEY=...            (from https://aistudio.google.com/apikey)
+#   GEMINI_MODEL=...              (optional, default: gemini-4-hydrogen)
+#   GEMINI_FAST_MODEL=...         (optional, default: gemini-3.5-flash-lite)
 
 # 4. Create the schema (17 tables, committed migrations)
 pnpm db:migrate
@@ -85,13 +86,13 @@ open http://localhost:3000/api/dev/login
 deployment. `/api/dev/logout` clears the session.
 
 **About the model.** The interviewer is provider-independent. With `MANUS_API_KEY` set it uses the platform
-route; without it, requests go straight to `OPENAI_API_BASE`. If the primary route reports an exhausted quota
-or hard rate limit, the same request is retried on the OpenAI-compatible endpoint with the same JSON schema.
+route; without it, requests go straight to the Google Gemini API (`GEMINI_API_KEY`). If the primary route reports an
+exhausted quota or hard rate limit, the same request is retried on the Gemini API with the same JSON schema.
 
 **About voice.** Use Chrome, Edge or Safari and open the app on `localhost` or HTTPS — microphone access is
-blocked on plain-HTTP origins. Speech-to-text uses the platform speech route, so on a machine without platform
-credentials use the **Type instead** toggle in the interview room: it is the same session, same orchestrator and
-same evaluation.
+blocked on plain-HTTP origins. Speech-to-text uses the Gemini API when `GEMINI_API_KEY` is configured (or the
+platform speech route when `MANUS_API_KEY` is set), and you can always use the **Type instead** toggle in the
+interview room: it is the same session, same orchestrator and same evaluation.
 
 ### Try the product in two minutes
 

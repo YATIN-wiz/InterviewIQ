@@ -629,7 +629,7 @@ export async function submitAnswer(input: {
     competencyId: currentCompetencyId(plan, turns),
     transcriptionConfidence:
       input.transcriptionConfidence != null ? String(input.transcriptionConfidence.toFixed(3)) : null,
-    sttProvider: input.sttModel ? "platform" : null,
+    sttProvider: input.sttModel ? (input.sttModel.startsWith("gemini") ? "gemini" : "platform") : null,
     sttModel: input.sttModel ?? null,
     answerDurationMs: input.answerDurationMs ?? null,
     audioObjectKey: input.audioObjectKey ?? null,
@@ -1288,7 +1288,7 @@ async function generateReportLocked(sessionId: string, userId: number): Promise<
         deliveryMetrics: computeDeliveryMetrics(turns) as unknown as Record<string, unknown>,
         overallSummary: report.overallSummary?.slice(0, 4000) ?? "",
         coverageJson: coverage as unknown as Record<string, unknown>,
-        evaluatorVersion: `${REPORT_VERSION}/${MODELS.main}`,
+        evaluatorVersion: `${REPORT_VERSION}/${MODELS.main}`.slice(0, 60),
         generationError: null,
       })
       .where(eq(interviewReports.id, reportId));

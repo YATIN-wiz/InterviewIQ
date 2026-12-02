@@ -137,7 +137,7 @@ async function main() {
       answerText: answer,
       answerDurationMs: 75_000,
       transcriptionConfidence: 0.92,
-      sttModel: "whisper-1",
+      sttModel: "gemini-3.5-flash-lite",
     });
     log(`turn ${i + 1} (${Date.now() - t}ms) action=${result.nextActionType} remaining=${result.remainingSeconds}`, result.spokenText);
     if (result.wrapUp) break;
