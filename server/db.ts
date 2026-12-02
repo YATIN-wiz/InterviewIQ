@@ -1,5 +1,7 @@
+import path from "path";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
+import { migrate } from "drizzle-orm/mysql2/migrator";
 import mysql from "mysql2/promise";
 import { InsertUser, users } from "../drizzle/schema";
 import { ENV } from './_core/env';
@@ -49,18 +51,44 @@ function createDb(uri: string) {
 }
 
 let _db: ReturnType<typeof createDb> | null = null;
+let _migrationPromise: Promise<void> | null = null;
 
 // Lazily create the drizzle instance so local tooling can run without a DB.
 export async function getDb() {
-  if (!_db && process.env.DATABASE_URL) {
+  if (!_db && ENV.databaseUrl) {
     try {
-      _db = createDb(process.env.DATABASE_URL);
+      _db = createDb(ENV.databaseUrl);
     } catch (error) {
       console.warn("[Database] Failed to connect:", error);
       _db = null;
     }
   }
   return _db;
+}
+
+export async function ensureMigrationsApplied(): Promise<void> {
+  if (!ENV.databaseUrl) return;
+  if (_migrationPromise) return _migrationPromise;
+
+  _migrationPromise = (async () => {
+    const db = await getDb();
+    if (!db) return;
+    const migrationsFolder = path.resolve(process.cwd(), "drizzle");
+    try {
+      await migrate(db, { migrationsFolder });
+      console.log("[Database] Schema migrations applied.");
+    } catch (error) {
+      const code = (error as { code?: string; cause?: { code?: string } } | null)?.cause?.code ??
+        (error as { code?: string } | null)?.code;
+      if (code === "ER_TABLE_EXISTS_ERROR") {
+        console.log("[Database] Tables already present; continuing.");
+        return;
+      }
+      throw error;
+    }
+  })();
+
+  return _migrationPromise;
 }
 
 export async function upsertUser(user: InsertUser): Promise<void> {
